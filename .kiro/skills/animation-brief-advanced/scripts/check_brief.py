@@ -603,8 +603,9 @@ def _check_dyn_cover(t, tp_text):
     got = {k for k, pat in DYN_CLASSES.items() if re.search(pat, body)}
     layers = {"主动作": "ABC", "次级": "DGE", "环境响应": "M", "氛围": "NK"}
     miss = [n for n, ks in layers.items() if not any(k in got for k in ks)]
-    if len(got) < 10 or miss:
-        warn(f"动态形式大约覆盖了 {len(got)} 类（{''.join(sorted(got))}），要至少 10 类"
+    need_n = 8 if adv_version(tp_text) >= (2, 7) else 10
+    if len(got) < need_n or miss:
+        warn(f"动态形式大约覆盖了 {len(got)} 类（{''.join(sorted(got))}），要至少 {need_n} 类"
              + (f"，缺少{'、'.join(miss)}层" if miss else "") + "（分类见 references/richness-dynamics.md）")
     scene = _fauna_text(section(t, "## 场景和主体", "## 动作和镜头"))
     if re.search(ANIMALS, scene) and not re.search(r"体长|翼展|身长|\d+\s*条腿|\d+\s*节|\d+\s*对", scene):
@@ -830,8 +831,9 @@ def _check_lighting(t, tp_text, folder):
     if os.path.exists(rp):
         try:
             dims = {c["dimension"]: c for c in json.loads(open(rp, encoding="utf-8").read())["criteria"]}
-            if "光影与曝光" not in dims or not dims["光影与曝光"].get("critical"):
-                err("光影（2.0）：rubric 缺少关键项“光影与曝光”")
+            dn = "光影与画质" if adv_version(tp_text) >= (2, 7) else "光影与曝光"
+            if dn not in dims or not dims[dn].get("critical"):
+                err(f"光影（2.0）：rubric 缺少关键项“{dn}”")
         except Exception:
             pass
 
@@ -885,8 +887,9 @@ def _check_stylized(t, tp_text, folder):
     if os.path.exists(rp):
         try:
             dims = {c["dimension"]: c for c in json.loads(open(rp, encoding="utf-8").read())["criteria"]}
-            if "风格一致性" not in dims or not dims["风格一致性"].get("critical"):
-                err("风格化（2.1）：rubric 缺少关键项“风格一致性”")
+            dn = "风格与画质" if adv_version(tp_text) >= (2, 7) else "风格一致性"
+            if dn not in dims or not dims[dn].get("critical"):
+                err(f"风格化（2.1）：rubric 缺少关键项“{dn}”")
         except Exception:
             pass
 
@@ -983,7 +986,10 @@ def _check_camera(t, tp_text, folder):
     if os.path.exists(rp):
         try:
             dims = {c["dimension"]: c for c in json.loads(open(rp, encoding="utf-8").read())["criteria"]}
-            if "运镜连贯" not in dims or not dims["运镜连贯"].get("critical"):
+            if adv_version(tp_text) >= (2, 7):
+                if not re.search(r"镜头路线|运镜", dims.get("画面设计", {}).get("criterion", "")):
+                    err("运镜（2.3）：rubric“画面设计”要写到镜头路线")
+            elif "运镜连贯" not in dims or not dims["运镜连贯"].get("critical"):
                 err("运镜（2.3）：rubric 缺少关键项“运镜连贯”")
         except Exception:
             pass
@@ -1036,7 +1042,10 @@ def _check_color(t, tp_text, folder):
     if r[:3] == ["六成", "三成", "不到一成"]:
         warn("色彩（2.4）：面积比例正好是“六成、三成、不到一成”，确认是按这条片子的画面写的")
     dims = _rubric_dims(folder)
-    if dims is not None and ("色彩设计" not in dims or not dims["色彩设计"].get("critical")):
+    if dims is not None and adv_version(tp_text) >= (2, 7):
+        if not re.search(r"配色", dims.get("画面设计", {}).get("criterion", "")):
+            err("色彩（2.4）：rubric“画面设计”要写到配色方式")
+    elif dims is not None and ("色彩设计" not in dims or not dims["色彩设计"].get("critical")):
         err("色彩（2.4）：rubric 缺少关键项“色彩设计”")
 
 
@@ -1065,9 +1074,9 @@ def _check_composition(t, tp_text, folder):
     if len(names) > 3:
         warn(f"构图（2.4）：“动作和镜头”里用了 {len(names)} 个构图名字（{'、'.join(sorted(names))}），最多三个，跟着位置、留空、地平线和视线写")
     dims = _rubric_dims(folder)
-    c = (dims or {}).get("构图与镜头")
+    c = (dims or {}).get("画面设计" if adv_version(tp_text) >= (2, 7) else "构图与镜头")
     if dims is not None and c and not (re.search(HORIZON, c.get("criterion", "")) and "留" in c.get("criterion", "")):
-        err("构图（2.4）：rubric“构图与镜头”要写到地平线和前方留空（见 references/composition.md 第八节）")
+        err("构图（2.4）：rubric“构图与镜头”（2.7 起是“画面设计”）要写到地平线和前方留空（见 references/composition.md 第八节）")
 
 
 FLOW_MEDIUM = r"风|水|浪|流|重量|压|推|带|撞|碰|砸|光|热|拉|扯|吹|顶|托|冲|甩|震|转|卷|落|滑|传"
@@ -1139,6 +1148,70 @@ def _check_noise(t, tp_text):
         err("降噪（2.6）：没写噪点试渲（正式渲染前先用一半分辨率渲最暗、雾最浓、水面最大的几帧放大看）")
 
 
+def _secs(x):
+    m = re.match(r"([\d.]+)", x)
+    return float(m.group(1)) if m else 0.0
+
+
+def _check_handoff(t, tp_text, T):
+    """进阶版 2.7：最要紧的五件事、制作预算、点名易成基本几何体的东西、几处数字和方位的自洽（见 references/handoff.md）。"""
+    if adv_version(tp_text) < (2, 7):
+        return
+    intro = t.split("## 场景和主体")[0]
+    limit = section(t, "## 底线和限制")
+    light = section(t, "## 灯光和画面", "## 底线和限制")
+    act = section(t, "## 动作和镜头", "## 关键效果和做法")
+    m = re.search(r"^最要紧的五件事[：:]([^\n]+)", intro, re.M)
+    if not m:
+        err("交付（2.7）：开头一段后面要写一行“最要紧的五件事：”（见 references/handoff.md 第一节）")
+    else:
+        items = [x for x in re.split(r"[；;]", m.group(1).strip().rstrip("。")) if x.strip()]
+        if len(items) != 5:
+            err(f"交付（2.7）：“最要紧的五件事”写了 {len(items)} 件，要正好 5 件，用“；”隔开")
+        if not re.search(r"起形|节理|基本几何体|建模|造型", m.group(1)):
+            err("交付（2.7）：“最要紧的五件事”里要有一件是造型底线（最容易做成基本几何体的东西怎么起形）")
+        if not re.search(r"光|直射|曝光", m.group(1)):
+            err("交付（2.7）：“最要紧的五件事”里要有一件是光位或曝光")
+    mb = re.search(r"制作预算[：:]?[^\n]+", limit)
+    if not mb or not (re.search(r"每帧", mb.group(0)) and re.search(r"分钟", mb.group(0))):
+        err("交付（2.7）：“底线和限制”要写一句“制作预算：每帧渲染约 N 分钟以内……”（见 references/handoff.md 第二节）")
+    elif not re.search(r"先[^。]{0,30}再[^。]{0,30}(?:最后|才)", mb.group(0)):
+        err("交付（2.7）：制作预算那一句要写超了先砍什么、再砍什么、最后才动什么")
+    elif re.search(r"先[^。]{0,8}(?:降|减)[^。]{0,4}采样", mb.group(0)):
+        err("交付（2.7）：制作预算超了不能先降采样（会出噪点），先简化远景和模拟分辨率")
+    if len(re.findall(r"别是", limit)) < 2:
+        err("交付（2.7）：“底线和限制”要点名至少两样最容易做成基本几何体的东西（“石头别是……，树别是……”）")
+    # 自洽：因果链时间
+    mc = re.search(r"^因果链[：:]([^\n]+)", act, re.M)
+    if mc and T:
+        total = sum(float(x) for x in re.findall(r"约\s*([\d.]+)\s*秒", mc.group(1)))
+        if total > T + 1:
+            err(f"自洽（2.7）：因果链里各环的时间加起来约 {fmt_num(total)} 秒，比片长 {fmt_num(T)} 秒还长")
+    mi = re.search(r"^强度曲线[：:]([^\n]+)", act, re.M)
+    if mi and T:
+        pk = re.search(r"第\s*([\d.]+)\s*秒[^。]{0,12}最强", mi.group(1))
+        if pk and float(pk.group(1)) > T - 1:
+            err(f"自洽（2.7）：最强在第 {pk.group(1)} 秒，离结尾不到 1 秒，留不出余波")
+    # 自洽：太阳方位和影子
+    sm = re.search(r"(?:太阳|阳光|夕阳|朝阳|窗光)[^。]{0,40}?镜头的?(左|右)", light)
+    if sm:
+        for sh in re.findall(r"影子[^。]{0,10}(?:往|朝|向|倒向)(左|右)", t):
+            if sh == sm.group(1):
+                err(f"自洽（2.7）：光从镜头{sm.group(1)}边来，影子却写成往{sh}倒")
+    # 自洽：推拉的路程
+    route = _route(act)
+    if route and T:
+        v = re.search(r"每秒约?\s*(?:推|拉|后拉|退|走)?\s*([\d.]+)\s*(米|厘米)", route)
+        a = re.search(r"起幅[^。]{0,20}离[^，。]{0,12}约\s*([\d.]+)\s*(米|厘米)", route)
+        b = re.search(r"落幅[^。]{0,20}离[^，。]{0,12}约\s*([\d.]+)\s*(米|厘米)", route)
+        if v and a and b and re.search(r"推进|后拉|往前推|往后拉", route):
+            k = lambda n, u: float(n) / (100 if u == "厘米" else 1)
+            path = abs(k(*a.groups()) - k(*b.groups()))
+            run = k(*v.groups()) * max(T - 2, 1)
+            if path > 0 and not 0.3 <= run / path <= 3:
+                warn(f"自洽（2.7）：镜头每秒约 {v.group(1)}{v.group(2)}，走全程约 {fmt_num(run)} 米，和起幅到落幅相差的约 {fmt_num(path)} 米对不上")
+
+
 def check_adv(t, tp_text, T, segs, folder):
     """进阶版 1.1：电影级要求和可执行参数都用人能写出来的口语写法，专业术语照样要写。"""
     scene = section(t, "## 场景和主体", "## 动作和镜头")
@@ -1184,12 +1257,13 @@ def check_adv(t, tp_text, T, segs, folder):
     _check_composition(t, tp_text, folder)
     _check_flow(t, tp_text, folder)
     _check_noise(t, tp_text)
+    _check_handoff(t, tp_text, T)
     _check_dyn_cover(t, tp_text)
     _check_clipping(t, tp_text)
     if re.search(r"(?<!像小)瀑布", re.sub(r"像[^。，]{0,4}瀑布", "", t)) and not (re.search(r"水舌|唇|翻出", t) and re.search(r"白沫|泡沫|水沫", t)):
         warn("写了瀑布，但没分段写清崖口的水舌、往下碎开的白水和落点的白沫（见 references/anti-primitive.md 第五节）")
     n_chars = len(t)
-    if n_chars > 7000:
+    if n_chars > (6500 if adv_version(tp_text) >= (2, 7) else 7000):
         warn(f"主文件约 {n_chars} 字，偏长，进阶版一般控制在 6,500 字以内")
 
     # 视觉基调
@@ -1239,7 +1313,7 @@ def check_adv(t, tp_text, T, segs, folder):
         err("“动作和镜头”末尾缺少一句总述全片一直在动的东西（例如“从头到尾都在动的有：……”）")
     else:
         it = _items(m.group(1))
-        if len(it) < 8:
+        if len(it) < (6 if adv_version(tp_text) >= (2, 7) else 8):
             err(f"一直在动的东西只列了 {len(it)} 样，至少 8 样")
         if not re.search(r"远处|远景|最远|尽头|天边|对面", m.group(1)):
             err("一直在动的东西里要有远处在动的")
@@ -1443,6 +1517,13 @@ def fmt_num(x):
     return f"{x:g}"
 
 
+CUR_VER = {"v": (1, 0)}
+
+
+def _v27():
+    return CUR_VER["v"] >= (2, 7)
+
+
 def check_rubric(folder, rng, cat=None, v34=False, adv=False):
     """检查任务文件夹里的 rubric.json。rng 是主文件里的允许时长区间 (A, B)。"""
     import json
@@ -1473,9 +1554,9 @@ def check_rubric(folder, rng, cat=None, v34=False, adv=False):
         if not isinstance(crit, list) or not crit:
             err("criteria 为空")
             crit = []
-        hi = 28 if adv else (25 if v34 else 22)
+        hi = (24 if _v27() else 28) if adv else (25 if v34 else 22)
         if crit and not 12 <= len(crit) <= hi:
-            warn(f"评价项有 {len(crit)} 项，一般为 {'20–28' if adv else ('19–25' if v34 else '15–22')} 项")
+            warn(f"评价项有 {len(crit)} 项，一般为 {('16–24' if _v27() else '20–28') if adv else ('19–25' if v34 else '15–22')} 项")
         total, n_crit, dur_ok = 0, 0, False
         for i, c in enumerate(crit, 1):
             tag = f"第 {i} 项"
@@ -1529,6 +1610,22 @@ def check_rubric(folder, rng, cat=None, v34=False, adv=False):
         else:
             warn("没有主类目，只检查通用硬指标")
         by_dim = {str(c.get("dimension", "")).strip(): c for c in crit if isinstance(c, dict)}
+        if _v27():
+            c = by_dim.get("数量硬指标")
+            if not c or c.get("critical") is not True:
+                err("缺少关键项“数量硬指标”（2.7 起把 SKILL.md 3.7 的各项硬指标合成一项）")
+            else:
+                miss = [d for d in need if d not in str(c.get("criterion", ""))]
+                if miss:
+                    err(f"“数量硬指标”的 criterion 里没写到：{'、'.join(miss)}")
+            need = []
+            n_c = sum(1 for x in crit if isinstance(x, dict) and x.get("critical") is True)
+            if n_c > 16:
+                warn(f"关键项有 {n_c} 个，2.7 起一般 12–15 个，写法类的要求合进“画面设计”和“光影与画质”")
+            for d, w in (("主体与目标", 7), ("动作完整性", 6)):
+                c = by_dim.get(d)
+                if c and c.get("weight", 0) < w:
+                    err(f"“{d}”的权重只有 {c.get('weight')}，2.7 起至少 {w}")
         for d in need:
             c = by_dim.get(d)
             if not c:
@@ -1550,7 +1647,7 @@ def check_rubric(folder, rng, cat=None, v34=False, adv=False):
                     err("缺少关键项“接触与防穿模”（进阶版 1.5 起必填）")
                 elif c.get("critical") is not True:
                     err("“接触与防穿模”应为关键项")
-            for d in ADV_DIMS:
+            for d in (["画面设计"] if _v27() else ADV_DIMS):
                 c = by_dim.get(d)
                 if not c:
                     err(f"缺少关键项“{d}”（进阶版必填）")
@@ -1558,10 +1655,12 @@ def check_rubric(folder, rng, cat=None, v34=False, adv=False):
                     err(f"“{d}”应为关键项")
         if v34:
             for d in CINE_DIMS:
+                if _v27() and d == "电影级画面":
+                    continue
                 c = by_dim.get(d)
                 if not c:
-                    err(f"缺少关键项“{d}”（3.4 起必填）")
-                elif c.get("critical") is not True:
+                    err(f"缺少{'' if _v27() else '关键'}项“{d}”（3.4 起必填）")
+                elif c.get("critical") is not True and not _v27():
                     err(f"“{d}”应为关键项")
         if abs(total - 100) > 1e-9:
             err(f"权重合计应为 100，现在是 {fmt_num(total)}")
@@ -1628,8 +1727,10 @@ def check_v3(path):
             warn("分辨率/帧率与 animation-output-spec.md 的默认值不同，需确认是用户要求的")
     act = section(t, "## 动作和镜头", "## 关键效果和做法")
     segs = re.findall(r"^第\s*([\d.]+)\s*–\s*([\d.]+)\s*秒（([^）]+)）", act, re.M)
-    if len(segs) < 4:
-        err(f"“动作和镜头”应至少有 4 个“第 X–Y 秒（段落名）”段落，现在有 {len(segs)} 个")
+    _tpp = os.path.join(os.path.dirname(path), os.path.basename(path)[:-3] + "考点说明.md")
+    _min_segs = 3 if os.path.exists(_tpp) and adv_version(open(_tpp, encoding="utf-8-sig").read()) >= (2, 7) else 4
+    if len(segs) < _min_segs:
+        err(f"“动作和镜头”应至少有 {_min_segs} 个“第 X–Y 秒（段落名）”段落，现在有 {len(segs)} 个")
     if segs:
         prev = 0.0
         for s, e, name in segs:
@@ -1710,6 +1811,7 @@ def check_v3(path):
         ERR[e0:] = [f"电影级画面：{m}" for m in ERR[e0:]]
     if not adv:
         warn("考点说明没有“**规范版本**：进阶版 1.1”，没有按进阶版规则检查")
+    CUR_VER["v"] = adv_version(tp_text) if adv else (1, 0)
     check_rubric(folder, rng, cat, v34, adv)
     report()
 

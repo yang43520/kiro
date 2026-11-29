@@ -103,6 +103,7 @@ metadata:
 
 和进阶版一样输出三个文件：主文件、考点说明、`rubric.json`。另外：
 
+- 考点说明的"**规范版本**"写进阶版的当前版本（看 `../animation-brief-advanced/SKILL.md` 开头的 version），新规则对人物和机器人任务一样生效；内置示例是进阶版 1.6 时写的，只看人物和机器人部分的写法。
 - 考点说明在"**视觉基调**"那一行后面加两行：`**人物规范**：人物版 1.0` 和 `**路线**：写实` 或 `**路线**：风格化`；并加一节 `## 角色设定卡`（格式见 `references/character-rubric.md`）。规范版本仍写 `进阶版 1.6`。
 - 主类目从 `references/character-taxonomy.md` 里选；标签仍按正式类目表第三、四节选。
 - rubric 在进阶版的基础上加三个关键项："形体与解剖""面部与表情""表演与动作"（`references/character-rubric.md`）。可以用 `scripts/build_rubric.py` 从一份 JSON 生成 rubric，它会检查编号、锚点和权重合计。

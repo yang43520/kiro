@@ -87,6 +87,8 @@ def robot_checks(path):
     tp = open(tp_path, encoding="utf-8-sig").read() if os.path.exists(tp_path) else ""
     e0, w0 = len(cb.ERR), len(cb.WARN)
     pos = cb._neg_free(t)
+    if "/references/example" not in os.path.abspath(folder).replace(os.sep, "/"):
+        _adv_version_warn(tp)
     scene = _sec(t, "## 场景和主体", "## 动作和镜头")
     act = _sec(t, "## 动作和镜头", "## 关键效果和做法")
     eff = _sec(t, "## 关键效果和做法", "## 灯光和画面")
@@ -186,6 +188,14 @@ def robot_checks(path):
 
     cb.ERR[e0:] = [f"机器人：{m}" for m in cb.ERR[e0:]]
     cb.WARN[w0:] = [f"机器人：{m}" for m in cb.WARN[w0:]]
+
+
+def _adv_version_warn(tp_text):
+    """新任务的规范版本要跟进阶版的当前版本走（2.7 起）。"""
+    sk = os.path.join(os.path.dirname(ADV), "..", "SKILL.md")
+    m = re.search(r'version:\s*"(\d+)\.(\d+)"', open(sk, encoding="utf-8-sig").read()) if os.path.exists(sk) else None
+    if m and cb.adv_version(tp_text) < (int(m.group(1)), int(m.group(2))):
+        cb.warn(f"考点说明的规范版本低于进阶版当前的 {m.group(1)}.{m.group(2)}：新任务按最新版本写，光影、运镜、色彩、构图、动势、降噪和交付的规则才会生效（旧任务可以忽略）")
 
 
 _orig_report = cb.report

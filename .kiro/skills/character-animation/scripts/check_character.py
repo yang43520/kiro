@@ -62,6 +62,14 @@ cb.load_taxonomy = load_taxonomy
 cb.load_baseline = load_baseline
 cb.load_tones = load_tones
 
+def _adv_version_warn(tp_text):
+    """新任务的规范版本要跟进阶版的当前版本走（2.7 起）。"""
+    sk = os.path.join(os.path.dirname(ADV), "..", "SKILL.md")
+    m = re.search(r'version:\s*"(\d+)\.(\d+)"', open(sk, encoding="utf-8-sig").read()) if os.path.exists(sk) else None
+    if m and cb.adv_version(tp_text) < (int(m.group(1)), int(m.group(2))):
+        cb.warn(f"考点说明的规范版本低于进阶版当前的 {m.group(1)}.{m.group(2)}：新任务按最新版本写，光影、运镜、色彩、构图、动势、降噪和交付的规则才会生效（旧任务可以忽略）")
+
+
 _orig_report = cb.report
 MAIN = {"path": None}
 
@@ -86,6 +94,8 @@ def char_checks(path):
     tp = open(tp_path, encoding="utf-8-sig").read() if os.path.exists(tp_path) else ""
     e0, w0 = len(cb.ERR), len(cb.WARN)
     pos = cb._neg_free(t)
+    if "/references/example" not in os.path.abspath(folder).replace(os.sep, "/"):
+        _adv_version_warn(tp)
 
     # 考点说明：人物规范、路线、类目、角色设定卡
     if not re.search(r"\*\*人物规范\*\*[：:]\s*人物版\s*\d+\.\d+", tp):
