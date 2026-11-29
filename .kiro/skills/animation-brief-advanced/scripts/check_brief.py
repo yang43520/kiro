@@ -408,7 +408,9 @@ def load_tones(folder):
         if len(r) != len(head):
             continue
         g = lambda k: next((r[i] for i, h in enumerate(head) if h.startswith(k)), "")
+        hm = re.search(r"配色方式可选[：:]([^。]+)", g("配色"))
         out[r[0]] = {"ratio": _range(g("主辅光比")), "focal": _range(g("焦距")),
+                     "harmony": [x.strip() for x in re.split(r"[、,，]", hm.group(1))] if hm else [],
                      "looks": [x.strip() for x in re.split(r"[、,，]", g("AgX 观感")) if x.strip()]}
     return out
 
@@ -987,6 +989,87 @@ def _check_camera(t, tp_text, folder):
             pass
 
 
+HORIZON = r"地平线|水平线|天际线|山脊线|海平线"
+HARMONY = ["分裂互补", "互补", "类似色", "三角", "单色加点缀", "同类暖色", "同类冷色"]
+
+
+def _rubric_dims(folder):
+    rp = os.path.join(folder, "rubric.json")
+    try:
+        return {c["dimension"]: c for c in json.loads(open(rp, encoding="utf-8").read())["criteria"]}
+    except Exception:
+        return None
+
+
+def _check_color(t, tp_text, folder):
+    """进阶版 2.4：配色方式、面积比例、颜色层次、明度分块、三个色彩关键帧和分区调色（见 references/color.md）。"""
+    if adv_version(tp_text) < (2, 4):
+        return
+    light = section(t, "## 灯光和画面", "## 底线和限制")
+    m = re.search(r"配色方式[^。]{0,4}?(?:是|用|按|：)\s*(" + "|".join(HARMONY) + ")", light)
+    if not m:
+        err("色彩（2.4）：没写配色方式（互补、分裂互补、类似色、三角、单色加点缀、同类暖色、同类冷色，见 references/color.md 第一节）")
+    else:
+        mt = re.search(r"\*\*视觉基调\*\*[：:]\s*(\S+)", tp_text or "")
+        tone = (load_tones(folder) or {}).get(mt.group(1) if mt else "", {})
+        if tone.get("harmony") and m.group(1) not in tone["harmony"]:
+            err(f"色彩（2.4）：配色方式“{m.group(1)}”不在视觉基调允许的范围里（可选：{'、'.join(tone['harmony'])}）")
+    sents = re.split(r"[。\n]", t)
+    layered = [x for x in sents if "亮部" in x and re.search(r"暗部|阴影", x) and re.search(r"偏|往", x)]
+    if len(layered) < 2:
+        err("色彩（2.4）：主色和辅色要各写一句亮部、暗部各往哪偏（见 references/color.md 第三节）")
+    if not re.search(r"反到|反上|染上|染成|溢到|映到|反射到|带上一点|带一点[^。]{0,4}(?:暖|冷|蓝|红|黄|青)", t):
+        err("色彩（2.4）：没写光色染到了哪里（反光、溢色，例如“地面把暖光反到墙根”）")
+    if not re.search(r"明度[^。]{0,12}(?:分成|分为|分|块)", light):
+        err("色彩（2.4）：没写明度分块（画面按明度分 3–4 块，各是什么，见 references/color.md 第四节）")
+    sc = re.search(r"色彩脚本[^。]*。", light)
+    if not sc or len(re.findall(r"第\s*[\d.]+\s*秒", sc.group(0))) < 3:
+        err("色彩（2.4）：色彩脚本要写成三个关键帧（“第 N 秒……”至少 3 个）")
+    elif not re.search(r"出现|消失|冒出|褪|退掉|只剩|铺满|铺到|变大|变小|收成|缩成|越来越多|越来越少", sc.group(0)):
+        err("色彩（2.4）：色彩脚本里没有一种颜色出现、消失或面积明显变化")
+    grade = [x for x in sents if re.search(r"Color Balance|Color Correction", x)]
+    if not grade or not any(re.search(r"暗部|阴影", x) and re.search(r"亮部|高光", x) for x in grade):
+        err("色彩（2.4）：调色那一句要写暗部、亮部各往哪偏，用 Color Balance 或 Color Correction 节点（见 references/color.md 第六节）")
+    if "矢量示波器" not in t:
+        err("色彩（2.4）：没写矢量示波器自查（色相不能只挤成一团）")
+    r = re.findall(r"(?:主色|辅色|点缀色)[^。；]{0,40}?(六成|三成|不到一成)", light)
+    if r[:3] == ["六成", "三成", "不到一成"]:
+        warn("色彩（2.4）：面积比例正好是“六成、三成、不到一成”，确认是按这条片子的画面写的")
+    dims = _rubric_dims(folder)
+    if dims is not None and ("色彩设计" not in dims or not dims["色彩设计"].get("critical")):
+        err("色彩（2.4）：rubric 缺少关键项“色彩设计”")
+
+
+def _check_composition(t, tp_text, folder):
+    """进阶版 2.4：每个构图点写位置和占比、前方留空、地平线、视线顺序，加镜头高度（见 references/composition.md）。"""
+    if adv_version(tp_text) < (2, 4):
+        return
+    act = section(t, "## 动作和镜头", "## 关键效果和做法")
+    light = section(t, "## 灯光和画面", "## 底线和限制")
+    route = _route(act)
+    if route:
+        if not re.search(HORIZON, route):
+            err("构图（2.4）：镜头路线没写地平线或主要水平线放在画面哪里")
+        if not (re.search(r"离地约?\s*\d", route) and re.search(r"(?:俯|仰)[^。，]{0,6}?\d+\s*°|平视", route)):
+            err("构图（2.4）：镜头路线没写镜头离地多高和俯仰几度（或平视）")
+    if not re.search(r"前方[^。]{0,12}留|留出[^。]{0,12}(?:空|画面)", t):
+        err("构图（2.4）：没写主体视线或运动方向的前方留空")
+    if not re.search(r"(?:视线|眼睛)[^。]{0,8}先(?:落|看|被)|第一眼", t):
+        err("构图（2.4）：没写观众的视线先落在哪、再到哪")
+    pm = re.search(r"^海报帧([^\n]+)", light, re.M)
+    if pm and not re.search(r"画面(?:的)?(?:左|右|上|下|正中|中间|中央)", pm.group(1)):
+        err("构图（2.4）：海报帧没写主体在画面哪一块")
+    if "构图参考线" not in t:
+        err("构图（2.4）：没写用相机的构图参考线和安全框自查")
+    names = set(re.findall(COMPOSITION, act))
+    if len(names) > 3:
+        warn(f"构图（2.4）：“动作和镜头”里用了 {len(names)} 个构图名字（{'、'.join(sorted(names))}），最多三个，跟着位置、留空、地平线和视线写")
+    dims = _rubric_dims(folder)
+    c = (dims or {}).get("构图与镜头")
+    if dims is not None and c and not (re.search(HORIZON, c.get("criterion", "")) and "留" in c.get("criterion", "")):
+        err("构图（2.4）：rubric“构图与镜头”要写到地平线和前方留空（见 references/composition.md 第八节）")
+
+
 def check_adv(t, tp_text, T, segs, folder):
     """进阶版 1.1：电影级要求和可执行参数都用人能写出来的口语写法，专业术语照样要写。"""
     scene = section(t, "## 场景和主体", "## 动作和镜头")
@@ -1028,6 +1111,8 @@ def check_adv(t, tp_text, T, segs, folder):
     _check_stylized(t, tp_text, folder)
     _check_checklist(t, tp_text, folder)
     _check_camera(t, tp_text, folder)
+    _check_color(t, tp_text, folder)
+    _check_composition(t, tp_text, folder)
     _check_dyn_cover(t, tp_text)
     _check_clipping(t, tp_text)
     if re.search(r"(?<!像小)瀑布", re.sub(r"像[^。，]{0,4}瀑布", "", t)) and not (re.search(r"水舌|唇|翻出", t) and re.search(r"白沫|泡沫|水沫", t)):
