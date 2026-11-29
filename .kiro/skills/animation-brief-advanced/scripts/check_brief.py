@@ -857,7 +857,7 @@ def _check_stylized(t, tp_text, folder):
     if not _stylized(t, tp_text):
         return
     tags = " ".join(_tag(tp_text, g) for g in ("视觉造型", "渲染风格", "材质质感", "动态节奏"))
-    kinds = [k for k, f in STYLE_KIND if f(tags, t)]
+    kinds = [k for k, f in STYLE_KIND if f(tags, _neg_free(t))]
     if not re.search(r"风格[^。]{0,20}(?:是|：|按)|整片是[^。]{0,20}风格", t):
         err("风格化（2.1）：没写一句风格设定（整片是哪种风格、简化到什么程度，见 references/stylized.md 第一节）")
     if not re.search(r"色板|设计稿", t):
