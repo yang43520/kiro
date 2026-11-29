@@ -1070,6 +1070,51 @@ def _check_composition(t, tp_text, folder):
         err("构图（2.4）：rubric“构图与镜头”要写到地平线和前方留空（见 references/composition.md 第八节）")
 
 
+FLOW_MEDIUM = r"风|水|浪|流|重量|压|推|带|撞|碰|砸|光|热|拉|扯|吹|顶|托|冲|甩|震|转|卷|落|滑|传"
+FLOW_TIME = r"\d+(?:\.\d+)?\s*秒|半秒|半拍|几帧|\d+\s*帧|一两秒|两三秒|紧接着"
+FLOW_CARRY = r"被|带|推|顺着|跟着|余势|还在|余波|余摆|随着|于是|一路|接着|留下|引|压|吹|弹回|没停|还没"
+
+
+def _check_flow(t, tp_text, folder):
+    """进阶版 2.5：因果链写进主文件、强度曲线、动作重叠、先有预兆（见 references/causality-flow.md）。"""
+    if adv_version(tp_text) < (2, 5):
+        return
+    act = section(t, "## 动作和镜头", "## 关键效果和做法")
+    m = re.search(r"^因果链[：:]([^\n]+)", act, re.M)
+    if not m:
+        err("动势（2.5）：“动作和镜头”在镜头路线之后要写“因果链：”一段（至少 3 环，见 references/causality-flow.md 第一节）")
+    else:
+        links = [x for x in re.split(r"[；;]", m.group(1).strip().rstrip("。")) if x.strip()]
+        if len(links) < 3:
+            err(f"动势（2.5）：因果链只有 {len(links)} 环，至少 3 环，用“；”隔开")
+        for x in links:
+            if not re.search(FLOW_MEDIUM, x) or not re.search(FLOW_TIME, x):
+                err(f"动势（2.5）：因果链“{x.strip()[:16]}…”没写通过什么传过去或传过去要多久")
+    mi = re.search(r"^强度曲线[：:]([^\n]+)", act, re.M)
+    if not mi or not re.search(r"第\s*[\d.]+\s*秒[^。]{0,12}最强|最强[^。]{0,8}第\s*[\d.]+\s*秒", mi.group(1)):
+        err("动势（2.5）：没写“强度曲线：”一句，或没写第几秒最强")
+    blocks = [b for b in re.split(r"^(?=第\s*[\d.]+\s*–\s*[\d.]+\s*秒（)", act, flags=re.M) if re.match(r"第\s*[\d.]+", b)]
+    if blocks and re.search(r"很静|静静|一切都很静|静止不动|偶尔", blocks[0]):
+        err("动势（2.5）：第一段写成了静止（很静、静静的、偶尔），第一帧就要在动并带着下一件事的预兆")
+    for b in blocks[1:]:
+        name = re.match(r"第\s*[\d.]+\s*–\s*[\d.]+\s*秒（([^）]+)）", b)
+        body = re.sub(r"^第[^，]*，", "", b, count=1)
+        first = re.split(r"[。：]", body, 1)[0]
+        first = "，".join(c for c in first.split("，") if not c.strip().startswith("镜头"))
+        if not re.search(FLOW_CARRY, first):
+            err(f"动势（2.5）：段落“{name.group(1) if name else '?'}”开头没有承接上一段（先写上一段留下了什么、怎么引出这一段）")
+    if len(re.findall(r"还没[^。]{0,24}(?:就|已经)|没停[^。]{0,12}就|刚[^。]{0,12}就", act)) < 2:
+        err("动势（2.5）：至少写两处动作重叠（“……还没……，……已经……”）")
+    if not re.search(r"越大[^。]{0,10}越|越强[^。]{0,10}越|越高[^。]{0,10}越|越猛[^。]{0,10}越|跟着[^。]{0,8}(?:强弱|风势|强度|一起变)", t):
+        err("动势（2.5）：没写环境动态跟着主事件的强弱变（例如“风越大，草倒得越低”）")
+    for x in re.split(r"[。；]", act):
+        if re.search(r"突然|猛地", x) and not re.search(r"被|因为|撞|推|带|吹|压|顶|砸|冲", x):
+            warn(f"动势（2.5）：“{x.strip()[:16]}…”写了突然，但没写是被什么引起的")
+    dims = _rubric_dims(folder)
+    if dims is not None and ("动势与因果" not in dims or not dims["动势与因果"].get("critical")):
+        err("动势（2.5）：rubric 缺少关键项“动势与因果”")
+
+
 def check_adv(t, tp_text, T, segs, folder):
     """进阶版 1.1：电影级要求和可执行参数都用人能写出来的口语写法，专业术语照样要写。"""
     scene = section(t, "## 场景和主体", "## 动作和镜头")
@@ -1113,6 +1158,7 @@ def check_adv(t, tp_text, T, segs, folder):
     _check_camera(t, tp_text, folder)
     _check_color(t, tp_text, folder)
     _check_composition(t, tp_text, folder)
+    _check_flow(t, tp_text, folder)
     _check_dyn_cover(t, tp_text)
     _check_clipping(t, tp_text)
     if re.search(r"(?<!像小)瀑布", re.sub(r"像[^。，]{0,4}瀑布", "", t)) and not (re.search(r"水舌|唇|翻出", t) and re.search(r"白沫|泡沫|水沫", t)):
