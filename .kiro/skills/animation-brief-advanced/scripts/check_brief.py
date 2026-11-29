@@ -342,6 +342,8 @@ def check_baseline(t, tp_text, folder, cat):
         err(f"插件建议里只写了 {len(ph)} 个类目推荐插件，至少要 2 个（可选：{'、'.join(plugs)}）")
     if parts[0] != "图形动画":
         for k, pat in GENERAL_BASELINE.items():
+            if k == "AgX 色彩管理" and _stylized(t, tp_text):
+                pat = r"AgX|Standard"
             if not re.search(pat, t):
                 err(f"主文件缺少通用底线“{k}”")
     eff = section(t, "## 关键效果和做法", "## 灯光和画面")
@@ -382,7 +384,7 @@ def is_v34(tp_text):
 
 
 AGX_LOOKS = ["Very High Contrast", "Medium High Contrast", "Medium Low Contrast", "Very Low Contrast",
-             "High Contrast", "Low Contrast", "Base Contrast", "Punchy", "Greyscale"]
+             "High Contrast", "Low Contrast", "Base Contrast", "Punchy", "Greyscale", "Standard"]
 ADV_DIMS = ["海报帧与视觉基调"]
 COORD = r"\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)"
 
@@ -487,7 +489,7 @@ def _check_style_mix(t, tp_text, light, limit):
     photoreal = _is_photoreal(t, tp_text)
     if m and photoreal:
         say(f"写实渲染的片子里出现了“{m.group(0)}”，渲染风格只能二选一")
-    if re.search(r"定格(?:动画|短片|片|跳帧)", body) and "运动模糊" in t:
+    if re.search(r"定格(?:动画|短片|片|跳帧)", body) and "运动模糊" in body:
         say("写了定格（动画/短片），又要运动模糊和流畅动作，两种节奏只能选一种")
     tone_m = re.search(r"\*\*视觉基调\*\*[：:]\s*(\S+)", tp_text or "")
     tone = tone_m.group(1) if tone_m else ""
@@ -555,6 +557,11 @@ def _is_photoreal(t, tp_text):
     if shape or render:
         return shape.strip() == "写实" and ("真实渲染" in render or not render)
     return "照片级写实" in t
+
+
+def _stylized(t, tp_text):
+    """进阶版 2.1 起的风格化任务：按 references/stylized.md 的规则查。"""
+    return adv_version(tp_text) >= (2, 1) and not _is_photoreal(t, tp_text)
 
 
 DYN_CLASSES = {
@@ -784,6 +791,12 @@ def _check_lighting(t, tp_text, folder):
         return
     light = section(t, "## 灯光和画面", "## 底线和限制")
     intro = t.split("## 场景和主体")[0]
+    if _stylized(t, tp_text):
+        if not re.search(r"灰度|去色|剪影", light):
+            err("风格化（2.1）：海报帧自查没写灰度或剪影检查（见 references/stylized.md 第一节）")
+        if not re.search(r"跳出来|分出来|分开|分离|勾出", light):
+            err("光影（2.0）：没写主体靠什么从背景里跳出来（亮暗、冷暖、轮廓、焦外里至少两种）")
+        return
     if not re.search(r"曝光值|EV\s*\d|\d[\d,]*\s*(?:勒克斯|lx|流明)|像[^。]{0,12}(?:阴天|晴天|正午|傍晚|黄昏|夜里|月夜|室内)[^。]{0,8}那么亮", light):
         err("光影（2.0）：“灯光和画面”没写整体亮度（曝光值，或照度、流明，或“像阴天正午那么亮”，见 references/lighting.md 第一节）")
     if not re.search(r"张角|角度约|见方|光源[^。]{0,12}(?:\d|很?[大小])|\d+(?:\.\d+)?\s*米[^。]{0,4}(?:宽|长|外|远)|整片[^。]{0,8}(?:天|柔光)|整个天空|大柔光|火苗[^。]{0,8}[大小]|指头大", light):
@@ -812,6 +825,61 @@ def _check_lighting(t, tp_text, folder):
             dims = {c["dimension"]: c for c in json.loads(open(rp, encoding="utf-8").read())["criteria"]}
             if "光影与曝光" not in dims or not dims["光影与曝光"].get("critical"):
                 err("光影（2.0）：rubric 缺少关键项“光影与曝光”")
+        except Exception:
+            pass
+
+
+STYLE_KIND = [
+    ("三渲二", lambda tags, t: "平涂描边" in tags or re.search(r"三渲二|赛璐璐|日式动画", t)),
+    ("水墨", lambda tags, t: "水墨" in tags),
+    ("手作定格", lambda tags, t: re.search(r"黏土|毛毡|纸艺", tags) or re.search(r"定格", tags)),
+    ("低多边形体素", lambda tags, t: re.search(r"低多边形|体素", tags)),
+    ("潮流插画", lambda tags, t: "渐变柔光" in tags),
+    ("绘画感", lambda tags, t: re.search(r"油画|水彩", t)),
+    ("卡通", lambda tags, t: "卡通" in tags),
+]
+STYLE_REQ = {
+    "三渲二": [(r"[两二三四]\s*阶|\d\s*阶", "明暗分几阶"), (r"Shader to RGB", "Shader to RGB"),
+             (r"Line Art|Freestyle|外壳描边|反转法线|实体化修改器", "描边做法（Line Art、Freestyle 或外壳描边）")],
+    "水墨": [(r"焦|浓淡|[四五]\s*阶", "墨色分阶"), (r"Line Art|Freestyle|线", "线的做法"), (r"宣纸|纸纹|纸色", "宣纸或纸色")],
+    "手作定格": [(r"指纹|绒毛|纤维|折痕|毛边|按压", "材料痕迹（指纹、绒毛、纸纤维、折痕）"),
+              (r"二拍|三拍|一拍|每秒\s*\d+\s*个|拍子", "动作的拍数（二拍、三拍）")],
+    "低多边形体素": [(r"\d+\s*个面|几十个面|二三十个面|方块\s*\d|\d+\s*厘米的方块|每个方块", "面数或方块尺寸"),
+                (r"平直着色|顶点颜色", "平直着色或顶点颜色")],
+    "潮流插画": [(r"渐变", "渐变背景"), (r"糖果色|马卡龙|色板", "色板")],
+    "绘画感": [(r"Kuwahara|笔触", "Kuwahara 滤镜或笔触"), (r"画布|水彩纸|纸纹", "画布或纸的纹理")],
+    "卡通": [(r"倒角|圆角", "统一的圆角或倒角"), (r"挤压拉伸|预备动作|夸张", "卡通的动作原则（挤压拉伸、预备动作）")],
+}
+
+
+def _check_stylized(t, tp_text, folder):
+    """进阶版 2.1：风格化任务按 references/stylized.md 查。"""
+    if not _stylized(t, tp_text):
+        return
+    tags = " ".join(_tag(tp_text, g) for g in ("视觉造型", "渲染风格", "材质质感", "动态节奏"))
+    kinds = [k for k, f in STYLE_KIND if f(tags, t)]
+    if not re.search(r"风格[^。]{0,20}(?:是|：|按)|整片是[^。]{0,20}风格", t):
+        err("风格化（2.1）：没写一句风格设定（整片是哪种风格、简化到什么程度，见 references/stylized.md 第一节）")
+    if not re.search(r"色板|设计稿", t):
+        err("风格化（2.1）：没写“颜色以色板为准”（风格化的颜色是设计出来的）")
+    if not re.search(r"阴影[^。]{0,12}(?:是|偏|往|色)", t):
+        err("风格化（2.1）：没写阴影是什么颜色（例如“阴影偏紫灰”）")
+    if not re.search(r"不闪|不抖|不爬|闪烁|防闪", t):
+        err("风格化（2.1）：没写色阶、描边或笔触的防闪做法")
+    if not kinds:
+        warn("风格化（2.1）：认不出是哪种风格，请检查“视觉造型”“渲染风格”“材质质感”标签")
+    for k in kinds[:1]:
+        for pat, label in STYLE_REQ[k]:
+            if not re.search(pat, t):
+                err(f"风格化（2.1）：{k}没写{label}（见 references/stylized.md）")
+    if re.search(r"照片贴图|毛孔|返潮|青苔", _neg_free(t)):
+        warn("风格化（2.1）：正文正面写了照片贴图、毛孔或写实风化，风格化片子一般不叠写实细节")
+    rp = os.path.join(folder, "rubric.json")
+    if os.path.exists(rp):
+        try:
+            dims = {c["dimension"]: c for c in json.loads(open(rp, encoding="utf-8").read())["criteria"]}
+            if "风格一致性" not in dims or not dims["风格一致性"].get("critical"):
+                err("风格化（2.1）：rubric 缺少关键项“风格一致性”")
         except Exception:
             pass
 
@@ -854,6 +922,7 @@ def check_adv(t, tp_text, T, segs, folder):
     _check_animals(t, tp_text, folder)
     _check_vehicles(t, tp_text, folder)
     _check_lighting(t, tp_text, folder)
+    _check_stylized(t, tp_text, folder)
     _check_dyn_cover(t, tp_text)
     _check_clipping(t, tp_text)
     if re.search(r"(?<!像小)瀑布", re.sub(r"像[^。，]{0,4}瀑布", "", t)) and not (re.search(r"水舌|唇|翻出", t) and re.search(r"白沫|泡沫|水沫", t)):
@@ -938,7 +1007,7 @@ def check_adv(t, tp_text, T, segs, folder):
         for a in ratios:
             if not lo - 1e-9 <= float(a) <= hi + 1e-9:
                 err(f"光比 {a}:1 不在视觉基调的范围 {fmt_num(lo)}–{fmt_num(hi)}:1 内")
-    if not re.search(r"体积光|空气透视|体积雾|微尘|水汽|体积散射", light):
+    if not re.search(r"体积光|空气透视|体积雾|微尘|水汽|体积散射" + (r"|雾|淡出|远景[^。]{0,8}淡" if _stylized(t, tp_text) else ""), light):
         err("“灯光和画面”没有大气效果（体积光、空气透视、局部体积雾、微尘或水汽）")
     for k in ("主色", "辅色", "点缀色", "色彩脚本", "暗角", "颗粒", "最亮"):
         if k not in light:
@@ -963,7 +1032,10 @@ def check_adv(t, tp_text, T, segs, folder):
     if not r:
         err("“灯光和画面”没有写渲染引擎（Cycles 或 EEVEE）")
     else:
-        for pat, label in ((r"采样", "采样"), (r"透射反弹", "透射反弹")):
+        need = ((r"采样", "采样"), (r"透射反弹", "透射反弹"))
+        if _stylized(t, tp_text) and "EEVEE" in r:
+            need = ((r"采样", "采样"), (r"阴影", "阴影"))
+        for pat, label in need:
             if not re.search(pat, r):
                 err(f"渲染那一句没有写{label}")
         if re.search(r"体积", t) and "体积步长" not in r:
