@@ -926,9 +926,30 @@ CAM_MOVES = {
 }
 
 
+def _routes(act):
+    return re.findall(r"^镜头路线[^：:\n]{0,16}[：:][^\n]+", act, re.M)
+
+
 def _route(act):
-    m = re.search(r"^镜头路线[：:][^\n]+", act, re.M)
-    return m.group(0) if m else ""
+    return "\n".join(_routes(act))
+
+
+def _is_cut(t, tp_text):
+    """2.8：选了考点 18，或正文正面写了剪辑、切镜，就是多镜头任务。"""
+    return bool(re.search(r"^\|\s*18\s*\|", tp_text or "", re.M) or re.search(r"剪辑|切到|切镜|第二个镜头", _neg_free(t)))
+
+
+def _is_loop(tp_text):
+    return bool(re.search(r"\|\s*时序结构\s*\|\s*(?:无缝循环|乒乓往复)", tp_text or ""))
+
+
+def _has_pause_rhythm(tp_text):
+    return bool(re.search(r"\|\s*动态节奏\s*\|\s*(?:机械节奏|定格跳帧)", tp_text or ""))
+
+
+def _no_horizon_bg(tp_text):
+    m = re.search(r"\|\s*背景环境\s*\|\s*([^|]+)\|", tp_text or "")
+    return m.group(1).strip() if m and re.search(r"无缝影棚|纯色渐变|透明背景", m.group(1)) else ""
 
 
 def _affirm(text):
@@ -945,7 +966,7 @@ def load_cam_caps(folder):
             if len(r) >= 3:
                 m = re.search(r"(\d+)\s*°", r[2])
                 if m:
-                    caps[r[0]] = int(m.group(1))
+                    caps[re.sub(r"（[^）]*）", "", r[0]).strip()] = int(m.group(1))
     return caps
 
 
@@ -954,25 +975,36 @@ def _check_camera(t, tp_text, folder):
     if adv_version(tp_text) < (2, 3):
         return
     act = section(t, "## 动作和镜头", "## 关键效果和做法")
-    route = _route(act)
-    if not route:
+    routes = _routes(act)
+    route = "\n".join(routes)
+    v28 = adv_version(tp_text) >= (2, 8)
+    cut = v28 and _is_cut(t, tp_text)
+    loop = v28 and _is_loop(tp_text)
+    if not routes:
         err("运镜（2.3）：“动作和镜头”第一段要写“镜头路线：”（起幅、哪一两种移动、速度、焦距、落幅，见 references/camera-motion.md 第四节）")
         return
-    for k in ("起幅", "落幅", "缓入", "缓出"):
-        if k not in route:
-            err(f"运镜（2.3）：镜头路线没写“{k}”")
-    if not re.search(r"每秒[^。，]{0,10}\d", route):
-        err("运镜（2.3）：镜头路线没写速度（每秒约多少米或多少度）")
+    if cut and len(routes) < 2:
+        err("运镜（2.8）：有剪辑的任务，每个镜头各写一段“镜头路线（第 N 个镜头）：”")
+    for r in routes:
+        for k in ("起幅", "落幅", "缓入", "缓出"):
+            if k not in r:
+                err(f"运镜（2.3）：镜头路线“{r[:10]}…”没写“{k}”")
+        if not re.search(r"每秒[^。，]{0,10}\d|不动|固定", r):
+            err("运镜（2.3）：镜头路线没写速度（每秒约多少米或多少度）")
     if len(set(re.findall(COMPOSITION, route))) < 2:
         err("运镜（2.3）：镜头路线里至少写两种构图（起幅、落幅各一种）")
-    cam = route + "。" + "。".join(c for c in re.split(r"[。；：，]", act.replace(route, "")) if "镜头" in c)
-    cam = _affirm(cam)
-    got = [k for k, pat in CAM_MOVES.items() if re.search(pat, cam)]
-    for a, b in (("推进", "后拉"), ("上升", "下降")):
-        if a in got and b in got:
-            err(f"运镜（2.3）：镜头既{a}又{b}，来回折返；一条路线只往一个方向走")
-    if len(got) > 2:
-        err(f"运镜（2.3）：镜头动作有 {len(got)} 种（{'、'.join(got)}），最多两种")
+    if loop and not re.search(r"回到起幅|回到第一帧|首尾", route):
+        err("运镜（2.8）：循环任务的镜头路线要写最后怎么回到起幅（首尾相接）")
+    for r in routes:
+        cam = r if cut else r + "。" + "。".join(c for c in re.split(r"[。；：，]", act.replace(route, "")) if "镜头" in c)
+        cam = _affirm(cam)
+        got = [k for k, pat in CAM_MOVES.items() if re.search(pat, cam)]
+        if not loop:
+            for a, b in (("推进", "后拉"), ("上升", "下降")):
+                if a in got and b in got:
+                    err(f"运镜（2.3）：镜头既{a}又{b}，来回折返；一条路线只往一个方向走")
+        if len(got) > 2:
+            err(f"运镜（2.3）：镜头动作有 {len(got)} 种（{'、'.join(got)}），最多两种")
     mt = re.search(r"\*\*视觉基调\*\*[：:]\s*(\S+)", tp_text or "")
     cap = load_cam_caps(folder).get(mt.group(1) if mt else "")
     if cap:
@@ -1057,11 +1089,14 @@ def _check_composition(t, tp_text, folder):
     light = section(t, "## 灯光和画面", "## 底线和限制")
     route = _route(act)
     if route:
-        if not re.search(HORIZON, route):
+        bg = _no_horizon_bg(tp_text) if adv_version(tp_text) >= (2, 8) else ""
+        hz = HORIZON + (r"|台面|地面线|地面的弧线|没有地平线" if bg else "")
+        if not re.search(hz, route):
             err("构图（2.4）：镜头路线没写地平线或主要水平线放在画面哪里")
         if not (re.search(r"离地约?\s*\d", route) and re.search(r"(?:俯|仰)[^。，]{0,6}?\d+\s*°|平视", route)):
             err("构图（2.4）：镜头路线没写镜头离地多高和俯仰几度（或平视）")
-    if not re.search(r"前方[^。]{0,12}留|留出[^。]{0,12}(?:空|画面)", t):
+    static = adv_version(tp_text) >= (2, 8) and (_no_horizon_bg(tp_text) or re.search(r"\*\*主类目\*\*[：:]\s*产品动画", tp_text or ""))
+    if not static and not re.search(r"前方[^。]{0,12}留|留出[^。]{0,12}(?:空|画面)", t):
         err("构图（2.4）：没写主体视线或运动方向的前方留空")
     if not re.search(r"(?:视线|眼睛)[^。]{0,8}先(?:落|看|被)|第一眼", t):
         err("构图（2.4）：没写观众的视线先落在哪、再到哪")
@@ -1103,7 +1138,12 @@ def _check_flow(t, tp_text, folder):
     if not mi or not re.search(r"第\s*[\d.]+\s*秒[^。]{0,12}最强|最强[^。]{0,8}第\s*[\d.]+\s*秒", mi.group(1)):
         err("动势（2.5）：没写“强度曲线：”一句，或没写第几秒最强")
     blocks = [b for b in re.split(r"^(?=第\s*[\d.]+\s*–\s*[\d.]+\s*秒（)", act, flags=re.M) if re.match(r"第\s*[\d.]+", b)]
-    if blocks and re.search(r"很静|静静|一切都很静|静止不动|偶尔", blocks[0]):
+    pause = adv_version(tp_text) >= (2, 8) and _has_pause_rhythm(tp_text)
+    if pause:
+        for x in re.split(r"[。；]", act):
+            if re.search(r"停顿|停住|定住|顿一下|顿住", x) and not re.search(r"镜头|缓出|落幅|起幅", x) and not re.search(r"余摆|抖|颤|反光|晃|闪|还在", x):
+                warn(f"动势（2.8）：“{x.strip()[:16]}…”写了停顿，但没写停顿时还在动的次级运动")
+    if blocks and not pause and re.search(r"很静|静静|一切都很静|静止不动|偶尔", blocks[0]):
         err("动势（2.5）：第一段写成了静止（很静、静静的、偶尔），第一帧就要在动并带着下一件事的预兆")
     for b in blocks[1:]:
         name = re.match(r"第\s*[\d.]+\s*–\s*[\d.]+\s*秒（([^）]+)）", b)
@@ -1112,7 +1152,7 @@ def _check_flow(t, tp_text, folder):
         first = "，".join(c for c in first.split("，") if not c.strip().startswith("镜头"))
         if not re.search(FLOW_CARRY, first):
             err(f"动势（2.5）：段落“{name.group(1) if name else '?'}”开头没有承接上一段（先写上一段留下了什么、怎么引出这一段）")
-    if len(re.findall(r"还没[^。]{0,24}(?:就|已经)|没停[^。]{0,12}就|刚[^。]{0,12}就", act)) < 2:
+    if len(re.findall(r"还没[^。]{0,24}(?:就|已经)|没停[^。]{0,12}就|刚[^。]{0,12}就", act)) < (1 if pause else 2):
         err("动势（2.5）：至少写两处动作重叠（“……还没……，……已经……”）")
     if not re.search(r"越大[^。]{0,10}越|越强[^。]{0,10}越|越高[^。]{0,10}越|越猛[^。]{0,10}越|跟着[^。]{0,8}(?:强弱|风势|强度|一起变)", t):
         err("动势（2.5）：没写环境动态跟着主事件的强弱变（例如“风越大，草倒得越低”）")
@@ -1190,7 +1230,7 @@ def _check_handoff(t, tp_text, T):
     mi = re.search(r"^强度曲线[：:]([^\n]+)", act, re.M)
     if mi and T:
         pk = re.search(r"第\s*([\d.]+)\s*秒[^。]{0,12}最强", mi.group(1))
-        if pk and float(pk.group(1)) > T - 1:
+        if pk and float(pk.group(1)) > T - 1 and not (adv_version(tp_text) >= (2, 8) and _is_loop(tp_text)):
             err(f"自洽（2.7）：最强在第 {pk.group(1)} 秒，离结尾不到 1 秒，留不出余波")
     # 自洽：太阳方位和影子
     sm = re.search(r"(?:太阳|阳光|夕阳|朝阳|窗光)[^。]{0,40}?镜头的?(左|右)", light)
@@ -1299,7 +1339,8 @@ def check_adv(t, tp_text, T, segs, folder):
     if not focals:
         err("没有写焦距（例如“用 35 毫米镜头”“焦距拉到 100 毫米”）")
     else:
-        if adv_version(tp_text) >= (2, 3) and len(set(focals)) > 1:
+        n_routes = max(1, len(_routes(act))) if adv_version(tp_text) >= (2, 8) and _is_cut(t, tp_text) else 1
+        if adv_version(tp_text) >= (2, 3) and len(set(focals)) > n_routes:
             err(f"运镜（2.3）：全片出现了 {len(set(focals))} 个焦距（{'、'.join(map(str, sorted(set(focals))))} 毫米），一镜到底锁定一个焦距，景别靠镜头或主体走近走远来变（见 references/camera-motion.md）")
     if focals and tone:
         lo, hi = tone["focal"]
@@ -1554,9 +1595,10 @@ def check_rubric(folder, rng, cat=None, v34=False, adv=False):
         if not isinstance(crit, list) or not crit:
             err("criteria 为空")
             crit = []
-        hi = (24 if _v27() else 28) if adv else (25 if v34 else 22)
+        v28r = CUR_VER["v"] >= (2, 8)
+        hi = (26 if v28r else 24 if _v27() else 28) if adv else (25 if v34 else 22)
         if crit and not 12 <= len(crit) <= hi:
-            warn(f"评价项有 {len(crit)} 项，一般为 {('16–24' if _v27() else '20–28') if adv else ('19–25' if v34 else '15–22')} 项")
+            warn(f"评价项有 {len(crit)} 项，一般为 {('20–26' if v28r else '16–24' if _v27() else '20–28') if adv else ('19–25' if v34 else '15–22')} 项")
         total, n_crit, dur_ok = 0, 0, False
         for i, c in enumerate(crit, 1):
             tag = f"第 {i} 项"
@@ -1610,7 +1652,7 @@ def check_rubric(folder, rng, cat=None, v34=False, adv=False):
         else:
             warn("没有主类目，只检查通用硬指标")
         by_dim = {str(c.get("dimension", "")).strip(): c for c in crit if isinstance(c, dict)}
-        if _v27():
+        if _v27() and CUR_VER["v"] < (2, 8):
             c = by_dim.get("数量硬指标")
             if not c or c.get("critical") is not True:
                 err("缺少关键项“数量硬指标”（2.7 起把 SKILL.md 3.7 的各项硬指标合成一项）")
@@ -1619,9 +1661,11 @@ def check_rubric(folder, rng, cat=None, v34=False, adv=False):
                 if miss:
                     err(f"“数量硬指标”的 criterion 里没写到：{'、'.join(miss)}")
             need = []
+        if _v27():
             n_c = sum(1 for x in crit if isinstance(x, dict) and x.get("critical") is True)
-            if n_c > 16:
-                warn(f"关键项有 {n_c} 个，2.7 起一般 12–15 个，写法类的要求合进“画面设计”和“光影与画质”")
+            lim = 22 if CUR_VER["v"] >= (2, 8) else 16
+            if n_c > lim:
+                warn(f"关键项有 {n_c} 个，一般不超过 {lim} 个，写法类的要求合进“画面设计”和“光影与画质”")
             for d, w in (("主体与目标", 7), ("动作完整性", 6)):
                 c = by_dim.get(d)
                 if c and c.get("weight", 0) < w:

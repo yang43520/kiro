@@ -53,7 +53,9 @@ def _tones_from(path, out):
         if len(r) != len(head):
             continue
         g = lambda k: next((r[i] for i, h in enumerate(head) if h.startswith(k)), "")
+        hm = re.search(r"配色方式可选[：:]([^。]+)", g("配色"))
         out[r[0]] = {"ratio": cb._range(g("主辅光比")), "focal": cb._range(g("焦距")),
+                     "harmony": [x.strip() for x in re.split(r"[、,，]", hm.group(1))] if hm else [],
                      "looks": [x.strip() for x in re.split(r"[、,，]", g("AgX 观感")) if x.strip()]}
 
 
