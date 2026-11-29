@@ -34,6 +34,9 @@
 | Poly Haven（只取贴图） | 免费贴图（CC0） | 扫描的 PBR 贴图；不使用它的模型和 HDRI |
 | ambientCG | 免费贴图（CC0） | 扫描和程序化的 PBR 贴图 |
 | Camera Shakify | 开源插件 | 真实的手持和跟拍抖动 |
+| Sun Position | 内置扩展 | 按地点、日期和时刻放太阳，外景光影（见 `lighting.md`） |
+| Gaffer | 开源插件 | 灯光统一管理、照射范围可视化 |
+| LeoMoon LightStudio | 开源插件 | 棚拍布光：摆柔光箱和条灯、看反光物上的倒影 |
 
 ---
 

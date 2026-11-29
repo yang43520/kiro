@@ -778,6 +778,44 @@ def _check_vehicles(t, tp_text, folder):
             pass
 
 
+def _check_lighting(t, tp_text, folder):
+    """进阶版 2.0：光影写到有物理依据（见 references/lighting.md）。"""
+    if adv_version(tp_text) < (2, 0):
+        return
+    light = section(t, "## 灯光和画面", "## 底线和限制")
+    intro = t.split("## 场景和主体")[0]
+    if not re.search(r"曝光值|EV\s*\d|\d[\d,]*\s*(?:勒克斯|lx|流明)|像[^。]{0,12}(?:阴天|晴天|正午|傍晚|黄昏|夜里|月夜|室内)[^。]{0,8}那么亮", light):
+        err("光影（2.0）：“灯光和画面”没写整体亮度（曝光值，或照度、流明，或“像阴天正午那么亮”，见 references/lighting.md 第一节）")
+    if not re.search(r"张角|角度约|见方|光源[^。]{0,12}(?:\d|很?[大小])|\d+(?:\.\d+)?\s*米[^。]{0,4}(?:宽|长|外|远)|整片[^。]{0,8}(?:天|柔光)|整个天空|大柔光|火苗[^。]{0,8}[大小]|指头大", light):
+        err("光影（2.0）：没写影子软硬的依据（光源多大、离多远，或太阳的张角，见 references/lighting.md 第二节）")
+    studio = re.search(r"棚|柔光箱", light)
+    if re.search(r"太阳|阳光|夕阳|朝阳", light) and not studio:
+        if not re.search(r"(?:离地平线|高度|仰角|高约)[^。]{0,8}\d+\s*°|\d+\s*°[^。]{0,6}(?:高|仰角)", light):
+            err("光影（2.0）：外景写了太阳，但没写太阳高度（离地平线几度，见 references/lighting.md 第三节）")
+        if not re.search(r"(?:太阳|阳光|夕阳|朝阳)[^。]{0,40}(?:镜头|画面)[^。]{0,6}(?:左|右|前|后|对面|背后|身后|正对)|(?:左|右)(?:前|后)方|镜头(?:背后|身后|对面)|[东西南北]边|山口", light):
+            err("光影（2.0）：外景写了太阳，但没写太阳在镜头的哪个方位（逆光、左后方等）")
+    mt = re.search(r"\*\*视觉基调\*\*[：:]\s*(\S+)", tp_text or "")
+    tone = mt.group(1) if mt else ""
+    if tone == "夜景都市" or re.search(r"夜景|深夜|雨夜|夜里", intro):
+        ks = set(re.findall(r"(\d[\d,]*)\s*K\b", light))
+        if len(ks) < 2:
+            err("光影（2.0）：夜景至少写两种色温的实用光，并写清各自照亮哪里（见 references/lighting.md 第四节）")
+    if not re.search(r"曝光以[^。]{0,30}为准|中灰", light):
+        err("光影（2.0）：没写曝光基准（“曝光以受光的××为准”或用 18% 中灰卡，见 references/lighting.md 第六节）")
+    if not re.search(r"伪色|False Color|去色|灰度", light):
+        err("光影（2.0）：海报帧自查没写用伪色和灰度检查（见 references/lighting.md 第六节）")
+    if not re.search(r"跳出来|分出来|分开|分离|勾出", light):
+        err("光影（2.0）：没写主体靠什么从背景里跳出来（亮暗、冷暖、轮廓、焦外里至少两种，见 references/lighting.md 第五节）")
+    rp = os.path.join(folder, "rubric.json")
+    if os.path.exists(rp):
+        try:
+            dims = {c["dimension"]: c for c in json.loads(open(rp, encoding="utf-8").read())["criteria"]}
+            if "光影与曝光" not in dims or not dims["光影与曝光"].get("critical"):
+                err("光影（2.0）：rubric 缺少关键项“光影与曝光”")
+        except Exception:
+            pass
+
+
 def check_adv(t, tp_text, T, segs, folder):
     """进阶版 1.1：电影级要求和可执行参数都用人能写出来的口语写法，专业术语照样要写。"""
     scene = section(t, "## 场景和主体", "## 动作和镜头")
@@ -815,6 +853,7 @@ def check_adv(t, tp_text, T, segs, folder):
     _check_surface(t, tp_text)
     _check_animals(t, tp_text, folder)
     _check_vehicles(t, tp_text, folder)
+    _check_lighting(t, tp_text, folder)
     _check_dyn_cover(t, tp_text)
     _check_clipping(t, tp_text)
     if re.search(r"(?<!像小)瀑布", re.sub(r"像[^。，]{0,4}瀑布", "", t)) and not (re.search(r"水舌|唇|翻出", t) and re.search(r"白沫|泡沫|水沫", t)):
