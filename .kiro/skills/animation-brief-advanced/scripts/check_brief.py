@@ -1115,6 +1115,30 @@ def _check_flow(t, tp_text, folder):
         err("动势（2.5）：rubric 缺少关键项“动势与因果”")
 
 
+def _check_noise(t, tp_text):
+    """进阶版 2.6：渲染那一句按噪点来源写全（见 references/render-noise.md）。"""
+    if adv_version(tp_text) < (2, 6):
+        return
+    light = section(t, "## 灯光和画面", "## 底线和限制")
+    r = next((ln for ln in light.splitlines() if re.search(r"Cycles", ln)), "")
+    if r:
+        for pat, label in ((r"阈值", "自适应采样的噪点阈值"), (r"钳制", "间接光钳制"), (r"焦散", "关掉焦散"),
+                           (r"灯光树", "灯光树"), (r"反照率", "降噪器的反照率数据"), (r"法线", "降噪器的法线数据")):
+            if not re.search(pat, r):
+                err(f"降噪（2.6）：渲染那一句没写{label}（见 references/render-noise.md 第二节）")
+        body = _neg_free(t)
+        if re.search(r"折射率\s*约?\s*1\.3|溪水|水面|水潭|泳池", body) and "折射焦散" not in r:
+            err("降噪（2.6）：片子里有水面，渲染那一句要写关掉折射焦散")
+        if re.search(r"体积雾|体积光|体积散射|体积云", body) and not (re.search(r"局部体积", t) and re.search(r"最多\s*\d+\s*步|最大步数", r)):
+            err("降噪（2.6）：有体积时要写只用局部体积，并在渲染那一句写最大步数")
+        if len(re.findall(r"叶子|叶片|落叶|草", body)) >= 8 and not re.search(r"远处的?[^。]{0,16}(?:简化|普通漫射|不开次表面|关掉次表面)", t):
+            err("降噪（2.6）：叶子和草很多时，要写远处的叶子怎么简化（例如只给近处的叶子开次表面散射）")
+    if re.search(r"太阳|阳光|晨光|夕阳|朝阳", light) and not re.search(r"直射[^。]{0,20}(?:落在|照到|打在|照在)", light):
+        err("降噪（2.6）：外景写了太阳，但没写一束直射落在哪（主光被整片挡住时画面只剩间接光，最容易噪）")
+    if r and not re.search(r"一半分辨率|半分辨率", t):
+        err("降噪（2.6）：没写噪点试渲（正式渲染前先用一半分辨率渲最暗、雾最浓、水面最大的几帧放大看）")
+
+
 def check_adv(t, tp_text, T, segs, folder):
     """进阶版 1.1：电影级要求和可执行参数都用人能写出来的口语写法，专业术语照样要写。"""
     scene = section(t, "## 场景和主体", "## 动作和镜头")
@@ -1159,6 +1183,7 @@ def check_adv(t, tp_text, T, segs, folder):
     _check_color(t, tp_text, folder)
     _check_composition(t, tp_text, folder)
     _check_flow(t, tp_text, folder)
+    _check_noise(t, tp_text)
     _check_dyn_cover(t, tp_text)
     _check_clipping(t, tp_text)
     if re.search(r"(?<!像小)瀑布", re.sub(r"像[^。，]{0,4}瀑布", "", t)) and not (re.search(r"水舌|唇|翻出", t) and re.search(r"白沫|泡沫|水沫", t)):
