@@ -936,7 +936,7 @@ def _route(act):
 
 def _is_cut(t, tp_text):
     """2.8：选了考点 18，或正文正面写了剪辑、切镜，就是多镜头任务。"""
-    return bool(re.search(r"^\|\s*18\s*\|", tp_text or "", re.M) or re.search(r"剪辑|切到|切镜|第二个镜头", _neg_free(t)))
+    return bool(re.search(r"^\|\s*18\s*\|", tp_text or "", re.M) or re.search(r"剪辑|切镜|切到[^。，；]{0,8}镜头|第二个镜头", _neg_free(t)))
 
 
 def _is_loop(tp_text):
