@@ -450,11 +450,16 @@ def _check_v12(t, tp_text, act, eff, light):
         if not layered:
             say("粒子没按前后分层（前景的少而大、虚焦，远处的密而小）")
     blocks = [b for b in re.split(r"^(?=第\s*[\d.]+\s*–\s*[\d.]+\s*秒（)", act, flags=re.M) if re.match(r"第\s*[\d.]+", b)]
-    for term in ("对角线", "三分法"):
+    v23 = adv_version(tp_text) >= (2, 3)
+    for term in (() if v23 else ("对角线", "三分法")):
         n = sum(1 for b in blocks if term in b)
         if n > 1:
             say(f"“{term}”用在了 {n} 段里，同一条片子里最多用一次，换成别的构图手法")
-    sized_segs = sum(1 for b in blocks if re.search(r"占[了满]?[^。]{0,6}(画面|画幅)|画面的?(一半|大半|小半|[二三四五六]分之[一二]|一小块|一角)", b))
+    size_pat = r"占[了满]?[^。]{0,6}(画面|画幅)|画面的?(一半|大半|小半|[二三四五六]分之[一二]|一小块|一角)"
+    sized_segs = sum(1 for b in blocks if re.search(size_pat, b))
+    if v23:
+        route = _route(act)
+        sized_segs += len(re.findall(size_pat, route))
     if sized_segs < 2:
         say(f"只有 {sized_segs} 段写了主体在画面里占多大，至少 2 段")
     for it in re.findall(r"^\d+\.\s*(.+)$", eff, re.M):
@@ -906,6 +911,82 @@ def _check_checklist(t, tp_text, folder):
         err("执行清单（2.2）：执行清单里不能出现考点、分级、档位和评分的内容")
 
 
+CAM_MOVES = {
+    "推进": r"推进|往前推|推近|推向|慢慢推|靠近",
+    "后拉": r"后拉|拉远|往后退|退回|后退|往后拉",
+    "横移": r"横移|平移|侧移|往左移|往右移",
+    "上升": r"升起|升高|往上升|上升|抬升|升到",
+    "下降": r"下降|降到|降低|往下降|往下落",
+    "环绕": r"环绕|绕着[^。，]{0,6}转|绕到",
+}
+
+
+def _route(act):
+    m = re.search(r"^镜头路线[：:][^\n]+", act, re.M)
+    return m.group(0) if m else ""
+
+
+def _affirm(text):
+    """按逗号切成小句，去掉带否定词的小句。"""
+    return "，".join(c for c in re.split(r"[，。；]", text) if c and not re.search(r"不|别|没有|禁止|避免", c))
+
+
+def load_cam_caps(folder):
+    p = find_up(folder, ".kiro/skills/animation-brief-advanced/references/camera-motion.md") \
+        or os.path.join(HERE, "..", "references", "camera-motion.md")
+    caps = {}
+    if os.path.exists(p):
+        for r in table_rows(section(open(p, encoding="utf-8-sig").read(), "## 三、", "## 四、")):
+            if len(r) >= 3:
+                m = re.search(r"(\d+)\s*°", r[2])
+                if m:
+                    caps[r[0]] = int(m.group(1))
+    return caps
+
+
+def _check_camera(t, tp_text, folder):
+    """进阶版 2.3：一镜到底只有一条镜头路线，最多两种移动、不折返、缓入缓出、一个焦距（见 references/camera-motion.md）。"""
+    if adv_version(tp_text) < (2, 3):
+        return
+    act = section(t, "## 动作和镜头", "## 关键效果和做法")
+    route = _route(act)
+    if not route:
+        err("运镜（2.3）：“动作和镜头”第一段要写“镜头路线：”（起幅、哪一两种移动、速度、焦距、落幅，见 references/camera-motion.md 第四节）")
+        return
+    for k in ("起幅", "落幅", "缓入", "缓出"):
+        if k not in route:
+            err(f"运镜（2.3）：镜头路线没写“{k}”")
+    if not re.search(r"每秒[^。，]{0,10}\d", route):
+        err("运镜（2.3）：镜头路线没写速度（每秒约多少米或多少度）")
+    if len(set(re.findall(COMPOSITION, route))) < 2:
+        err("运镜（2.3）：镜头路线里至少写两种构图（起幅、落幅各一种）")
+    cam = route + "。" + "。".join(c for c in re.split(r"[。；：，]", act.replace(route, "")) if "镜头" in c)
+    cam = _affirm(cam)
+    got = [k for k, pat in CAM_MOVES.items() if re.search(pat, cam)]
+    for a, b in (("推进", "后拉"), ("上升", "下降")):
+        if a in got and b in got:
+            err(f"运镜（2.3）：镜头既{a}又{b}，来回折返；一条路线只往一个方向走")
+    if len(got) > 2:
+        err(f"运镜（2.3）：镜头动作有 {len(got)} 种（{'、'.join(got)}），最多两种")
+    mt = re.search(r"\*\*视觉基调\*\*[：:]\s*(\S+)", tp_text or "")
+    cap = load_cam_caps(folder).get(mt.group(1) if mt else "")
+    if cap:
+        for d in re.findall(r"每秒[^。，]{0,6}?(\d+)\s*°", route):
+            if int(d) > cap:
+                err(f"运镜（2.3）：镜头每秒转 {d}°，超过视觉基调的上限 {cap}°")
+    n_focus = len(re.findall(r"焦点从|转焦|焦点[^。，]{0,6}(?:移到|转到)", act))
+    if n_focus > 2:
+        warn(f"运镜（2.3）：转焦写了 {n_focus} 次，一镜到底最多两次，每次都要有原因")
+    rp = os.path.join(folder, "rubric.json")
+    if os.path.exists(rp):
+        try:
+            dims = {c["dimension"]: c for c in json.loads(open(rp, encoding="utf-8").read())["criteria"]}
+            if "运镜连贯" not in dims or not dims["运镜连贯"].get("critical"):
+                err("运镜（2.3）：rubric 缺少关键项“运镜连贯”")
+        except Exception:
+            pass
+
+
 def check_adv(t, tp_text, T, segs, folder):
     """进阶版 1.1：电影级要求和可执行参数都用人能写出来的口语写法，专业术语照样要写。"""
     scene = section(t, "## 场景和主体", "## 动作和镜头")
@@ -946,6 +1027,7 @@ def check_adv(t, tp_text, T, segs, folder):
     _check_lighting(t, tp_text, folder)
     _check_stylized(t, tp_text, folder)
     _check_checklist(t, tp_text, folder)
+    _check_camera(t, tp_text, folder)
     _check_dyn_cover(t, tp_text)
     _check_clipping(t, tp_text)
     if re.search(r"(?<!像小)瀑布", re.sub(r"像[^。，]{0,4}瀑布", "", t)) and not (re.search(r"水舌|唇|翻出", t) and re.search(r"白沫|泡沫|水沫", t)):
@@ -974,7 +1056,7 @@ def check_adv(t, tp_text, T, segs, folder):
         hm = re.match(r"第\s*[\d.]+\s*–\s*[\d.]+\s*秒（([^）]+)）", b)
         if not hm:
             continue
-        if not re.search(COMPOSITION, b):
+        if adv_version(tp_text) < (2, 3) and not re.search(COMPOSITION, b):
             err(f"段落“{hm.group(1)}”没有写构图方式（三分法、引导线、框景、负空间、对角线、对称、中心构图、S 形、剪影、层次纵深）")
         if "镜头" not in b:
             err(f"段落“{hm.group(1)}”没有交代镜头在哪、怎么动")
@@ -986,7 +1068,10 @@ def check_adv(t, tp_text, T, segs, folder):
              [int(x) for x in re.findall(r"焦距[^。；，]{0,6}?(\d+)\s*毫米", t)]
     if not focals:
         err("没有写焦距（例如“用 35 毫米镜头”“焦距拉到 100 毫米”）")
-    elif tone:
+    else:
+        if adv_version(tp_text) >= (2, 3) and len(set(focals)) > 1:
+            err(f"运镜（2.3）：全片出现了 {len(set(focals))} 个焦距（{'、'.join(map(str, sorted(set(focals))))} 毫米），一镜到底锁定一个焦距，景别靠镜头或主体走近走远来变（见 references/camera-motion.md）")
+    if focals and tone:
         lo, hi = tone["focal"]
         bad = sorted({f for f in focals if not lo <= f <= hi})
         if bad:
@@ -1232,9 +1317,9 @@ def check_rubric(folder, rng, cat=None, v34=False, adv=False):
         if not isinstance(crit, list) or not crit:
             err("criteria 为空")
             crit = []
-        hi = 27 if adv else (25 if v34 else 22)
+        hi = 28 if adv else (25 if v34 else 22)
         if crit and not 12 <= len(crit) <= hi:
-            warn(f"评价项有 {len(crit)} 项，一般为 {'20–27' if adv else ('19–25' if v34 else '15–22')} 项")
+            warn(f"评价项有 {len(crit)} 项，一般为 {'20–28' if adv else ('19–25' if v34 else '15–22')} 项")
         total, n_crit, dur_ok = 0, 0, False
         for i, c in enumerate(crit, 1):
             tag = f"第 {i} 项"
