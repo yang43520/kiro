@@ -643,7 +643,7 @@ def _check_reuse(t, folder):
         try:
             if not is_adv(open(tp, encoding="utf-8-sig").read()):
                 continue
-            mains = [f for f in glob.glob(os.path.join(d, "*.md")) if "考点说明" not in f]
+            mains = [f for f in glob.glob(os.path.join(d, "*.md")) if "考点说明" not in f and "执行清单" not in f]
             if not mains:
                 continue
             other = _clauses(open(mains[0], encoding="utf-8-sig").read())
@@ -884,6 +884,28 @@ def _check_stylized(t, tp_text, folder):
             pass
 
 
+def _check_checklist(t, tp_text, folder):
+    """进阶版 2.2：每条任务带一份《执行清单》，和主文件一起交给制作方；清单要按当前主文件重新生成。"""
+    if adv_version(tp_text) < (2, 2):
+        return
+    import hashlib
+    m = re.search(r"^#\s*(.+)$", t, re.M)
+    title = m.group(1).strip() if m else ""
+    p = os.path.join(folder, f"{title}执行清单.md")
+    if not os.path.exists(p):
+        err(f"执行清单（2.2）：缺少 {title}执行清单.md，用 scripts/make_checklist.py 按主文件生成")
+        return
+    raw = open(p, "rb").read()
+    if not raw.startswith(b"\xef\xbb\xbf"):
+        err("执行清单（2.2）：执行清单不是 UTF-8 带 BOM")
+    c = raw.decode("utf-8-sig")
+    h = hashlib.sha1(t.encode("utf-8")).hexdigest()[:10]
+    if f"依据主文件：{h}" not in c:
+        err("执行清单（2.2）：执行清单和当前主文件对不上（主文件改过），重新运行 scripts/make_checklist.py")
+    if re.search(r"考点|L[1-4]\b|rubric|评分|档位", c):
+        err("执行清单（2.2）：执行清单里不能出现考点、分级、档位和评分的内容")
+
+
 def check_adv(t, tp_text, T, segs, folder):
     """进阶版 1.1：电影级要求和可执行参数都用人能写出来的口语写法，专业术语照样要写。"""
     scene = section(t, "## 场景和主体", "## 动作和镜头")
@@ -923,6 +945,7 @@ def check_adv(t, tp_text, T, segs, folder):
     _check_vehicles(t, tp_text, folder)
     _check_lighting(t, tp_text, folder)
     _check_stylized(t, tp_text, folder)
+    _check_checklist(t, tp_text, folder)
     _check_dyn_cover(t, tp_text)
     _check_clipping(t, tp_text)
     if re.search(r"(?<!像小)瀑布", re.sub(r"像[^。，]{0,4}瀑布", "", t)) and not (re.search(r"水舌|唇|翻出", t) and re.search(r"白沫|泡沫|水沫", t)):
@@ -1539,7 +1562,7 @@ def main():
         tax_path = args[args.index("--taxonomy") + 1]
     base = os.path.basename(brief_path)
     if not base.endswith("_制作需求.md"):
-        for suffix, label in (("剧本.md", "剧本文件"), ("考点说明.md", "考点说明文件")):
+        for suffix, label in (("剧本.md", "剧本文件"), ("考点说明.md", "考点说明文件"), ("执行清单.md", "执行清单")):
             main_path = os.path.join(os.path.dirname(brief_path), base[:-len(suffix)] + ".md")
             if base.endswith(suffix) and os.path.exists(main_path):
                 warn(f"请检查主文件（<标题>.md），{label}会随主文件一起核对")
@@ -1547,7 +1570,7 @@ def main():
                 break
         if base == "rubric.json":
             mains = [f for f in os.listdir(os.path.dirname(brief_path) or ".")
-                     if f.endswith(".md") and not f.endswith(("剧本.md", "考点说明.md"))]
+                     if f.endswith(".md") and not f.endswith(("剧本.md", "考点说明.md", "执行清单.md"))]
             if len(mains) == 1:
                 warn("请检查主文件（<标题>.md），rubric.json 会随主文件一起核对")
                 brief_path = os.path.join(os.path.dirname(brief_path), mains[0])
