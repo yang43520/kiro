@@ -357,7 +357,9 @@ def check_baseline(t, tp_text, folder, cat):
     if len(heavy) > 2:
         err(f"重模拟有 {len(heavy)} 种（{'、'.join(heavy)}），最多 2 种，其余动态改用骨骼、驱动器、形态键等轻量做法")
     sec = section(tp_text, "## 制作底线清单", "## 类目与标签")
-    if not sec:
+    if adv_version(tp_text) >= (3, 0):
+        pass
+    elif not sec:
         err("考点说明缺少“## 制作底线清单”一节（3.3 起必填）")
     else:
         m2 = re.search(r"\*\*二级类目\*\*[：:]\s*(\S+)", sec)
@@ -903,14 +905,14 @@ def _check_stylized(t, tp_text, folder):
 
 def _check_checklist(t, tp_text, folder):
     """进阶版 2.2：每条任务带一份《执行清单》，和主文件一起交给制作方；清单要按当前主文件重新生成。"""
-    if adv_version(tp_text) < (2, 2):
+    if adv_version(tp_text) < (2, 2) or adv_version(tp_text) >= (3, 0):
         return
     import hashlib
     m = re.search(r"^#\s*(.+)$", t, re.M)
     title = m.group(1).strip() if m else ""
     p = os.path.join(folder, f"{title}执行清单.md")
     if not os.path.exists(p):
-        err(f"执行清单（2.2）：缺少 {title}执行清单.md，用 scripts/make_checklist.py 按主文件生成")
+        warn(f"执行清单（2.2）：缺少 {title}执行清单.md（3.0 起不再生成执行清单，旧任务可以忽略）")
         return
     raw = open(p, "rb").read()
     if not raw.startswith(b"\xef\xbb\xbf"):
@@ -918,7 +920,7 @@ def _check_checklist(t, tp_text, folder):
     c = raw.decode("utf-8-sig")
     h = hashlib.sha1(t.encode("utf-8")).hexdigest()[:10]
     if f"依据主文件：{h}" not in c:
-        err("执行清单（2.2）：执行清单和当前主文件对不上（主文件改过），重新运行 scripts/make_checklist.py")
+        warn("执行清单（2.2）：执行清单和当前主文件对不上（主文件改过）；3.0 起不再生成执行清单，可以删掉旧清单，或把任务升到 3.0")
     if re.search(r"考点|L[1-4]\b|rubric|评分|档位", c):
         err("执行清单（2.2）：执行清单里不能出现考点、分级、档位和评分的内容")
 
@@ -1727,6 +1729,36 @@ def check_rubric(folder, rng, cat=None, v34=False, adv=False):
     WARN[w0:] = [f"rubric.json：{m}" for m in WARN[w0:]]
 
 
+META = {}
+META_KEYS = {"--style": ("视觉造型", "写实"), "--render": ("渲染风格", "真实渲染"), "--rhythm": ("动态节奏", "自然流畅"),
+             "--timing": ("时序结构", "多段序列"), "--bg": ("背景环境", "完整场景"), "--mat": ("材质质感", "")}
+
+
+def _meta_v30(t, folder):
+    """进阶版 3.0：只交主文件，不再有考点说明。类目和几个会改变检查规则的标签由命令行给，拼成一份内部用的说明。"""
+    cat = META.get("--cat", "")
+    tax = find_up(folder, ".kiro/steering/animation-taxonomy.md") or os.path.join(HERE, "..", "references", "animation-taxonomy.md")
+    cats, tags, _ = load_taxonomy(tax) if os.path.exists(tax) else (set(), {}, set())
+    if not cat:
+        err("进阶版 3.0 只有主文件：检查时要用 --cat 给出主类目，例如 --cat 场景动画/自然环境/森林植被")
+    elif cats and cat not in cats:
+        err(f"主类目“{cat}”不在类目表中")
+    mt = re.search(r"视觉基调[：:]\s*([^。，,\s（(]+)", section(t, "## 灯光和画面", "## 底线和限制"))
+    lines = ["**规范版本**：进阶版 3.0", f"**主类目**：{cat}", f"**视觉基调**：{mt.group(1) if mt else ''}"]
+    for k, (g, d) in META_KEYS.items():
+        v = META.get(k, d)
+        for n in [x for x in re.split(r"[、,，]", v) if x]:
+            if tags and n not in tags.get(g, set()):
+                err(f"{k} 的“{n}”不是标签组“{g}”里的标签")
+        lines.append(f"| {g} | {v} |")
+    if "--cut" in META:
+        lines.append("| 18 | 多机位剪辑与景深焦点转移 | L2 | | |")
+    for w in ("考点", "考察", "考题", "档位", "评分"):
+        if w in t:
+            err(f"主文件里出现了“{w}”，考点只用来判断难度，不写进主文件")
+    return cat, "\n".join(lines)
+
+
 def check_v3(path):
     t = read(path)
     title = os.path.basename(path)[:-3]
@@ -1840,9 +1872,13 @@ def check_v3(path):
     light = section(t, "## 灯光和画面", "## 底线和限制")
     if not re.search(r"[两三四五2-5]\s*层", light):
         warn("“灯光和画面”没有写明分几层光（布光层次 ≥ 2 层）")
-    cat = check_tp_file(path, require_cat=True)
     tpp = os.path.join(folder, f"{title}考点说明.md")
-    tp_text = open(tpp, encoding="utf-8-sig").read() if os.path.exists(tpp) else ""
+    v30 = not os.path.exists(tpp) and "最要紧的五件事" in t
+    if v30:
+        cat, tp_text = _meta_v30(t, folder)
+    else:
+        cat = check_tp_file(path, require_cat=True)
+        tp_text = open(tpp, encoding="utf-8-sig").read() if os.path.exists(tpp) else ""
     v34 = is_v34(tp_text)
     has_script = os.path.exists(os.path.join(folder, f"{title}剧本.md"))
     if has_script:
@@ -1863,7 +1899,8 @@ def check_v3(path):
     if not adv:
         warn("考点说明没有“**规范版本**：进阶版 1.1”，没有按进阶版规则检查")
     CUR_VER["v"] = adv_version(tp_text) if adv else (1, 0)
-    check_rubric(folder, rng, cat, v34, adv)
+    if not v30:
+        check_rubric(folder, rng, cat, v34, adv)
     report()
 
 
@@ -1952,6 +1989,11 @@ def main():
         sys.exit(2)
     brief_path = args[0]
     tax_path = None
+    for i, a in enumerate(args):
+        if a == "--cut":
+            META["--cut"] = True
+        elif a in META_KEYS or a == "--cat":
+            META[a] = args[i + 1] if i + 1 < len(args) else ""
     if "--taxonomy" in args:
         tax_path = args[args.index("--taxonomy") + 1]
     base = os.path.basename(brief_path)
