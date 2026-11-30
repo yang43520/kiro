@@ -2074,6 +2074,69 @@ def _meta_v30(t, folder):
     return cat, "\n".join(lines)
 
 
+PROCESS_WORDS = [
+    (r"灰模|白模", "灰模自查"), (r"自查", "自查"), (r"试渲|先渲[^。]{0,8}(?:小图|一张|几帧)|低分辨率渲|一半分辨率", "试渲"),
+    (r"伪色|False Color", "伪色检查"), (r"去色看|切去色|灰度检查|看灰度", "去色检查"), (r"矢量示波器|示波器", "矢量示波器"),
+    (r"构图参考线|安全框", "构图参考线和安全框"), (r"逐帧", "逐帧检查"), (r"线框和 ?X 射线|X 射线视图", "线框和 X 射线检查"),
+    (r"制作预算|每帧渲染约", "制作预算"), (r"开工前|开工以后|正式渲染前|渲完", "制作步骤"),
+    (r"时间不够|做不完|先保住", "做不完时的取舍"), (r"实在做不出来|做不出来的话|退一步", "做不出来的退路"),
+    (r"放大到 ?100%", "放大检查"), (r"连续渲三帧|连渲", "连渲检查"),
+]
+
+
+def check_v32(t, tp_text, folder, cat, T, segs):
+    """进阶版 3.2：主文件只写要生成的内容（画面、动作、镜头、光、色、材质）和相关的专业术语，
+    不写给制作模型的检查和制作步骤。检查只管格式和硬规则，内容只给少量提醒。"""
+    scene = section(t, "## 场景和主体", "## 动作和镜头")
+    act = section(t, "## 动作和镜头", "## 关键效果和做法")
+    eff = section(t, "## 关键效果和做法", "## 灯光和画面")
+    light = section(t, "## 灯光和画面", "## 底线和限制")
+    # 硬规则：像机器算出来的数值
+    for pat, label in ((COORD, "坐标"), (r"#[0-9A-Fa-f]{6}\b", "十六进制色值"), (r"\d+\.\d{3,}", "三位以上的小数")):
+        mm = re.search(pat, t)
+        if mm:
+            err(f"主文件里出现了{label}：“{mm.group(0)}”，改成口语化的说法")
+    # 硬规则：只有人物类目可以有人
+    if not cat.startswith(("角色动画/写实人物", "角色动画/风格化人物")):
+        clauses = [c for c in re.split(r"[。；，,\n]", scene + act)
+                   if not re.search(r"没有|没|无|别|不|像|如同|那么|一样|尺度参照|高的", c)]
+        mm = re.search(PEOPLE, "。".join(clauses))
+        if mm:
+            err(f"画面里出现了人（“{mm.group(0)}”）：只有写实人物、风格化人物两类可以有人")
+    # 3.2：不写检查和制作步骤
+    hits = [label for pat, label in PROCESS_WORDS if re.search(pat, t)]
+    if hits:
+        warn(f"主文件写了给制作模型的检查或制作步骤（{'、'.join(hits)}）：3.2 起只写要生成的内容和专业术语，这些删掉")
+    # 少量内容提醒
+    if "镜头路线" not in act:
+        warn("“动作和镜头”没有一句“镜头路线：”（镜头从哪到哪、怎么动、多快、用多少毫米）")
+    tones = load_tones(folder)
+    m = re.search(r"视觉基调[：:]\s*([^。，,\s（(]+)", light)
+    if not m:
+        warn("“灯光和画面”没写视觉基调")
+    elif tones and m.group(1) not in tones:
+        warn(f"视觉基调“{m.group(1)}”不在基调表里（可选：{'、'.join(tones)}）")
+    if len(re.findall(r"^\d+\.\s", eff, re.M)) < 3:
+        warn("“关键效果和做法”少于 3 条")
+    base = os.path.join(HERE, "..", "references", "production-baseline.md")
+    if cat and os.path.exists(base):
+        rows, mods = load_baseline(base)
+        parts = cat.split("/")
+        row = rows.get(parts[1] if len(parts) > 1 else "")
+        if row:
+            terms = list(dict.fromkeys(row["terms"] + [x for k in row["mods"] for x in mods.get(k, {}).get("terms", [])]))
+            hit = [x for x in terms if x in t]
+            if len(hit) < 5:
+                warn(f"本类目的专业术语只写进了 {len(hit)} 个（可用的有：{'、'.join([x for x in terms if x not in t][:12])}）")
+    if cat.startswith("角色动画"):
+        for k in ("角色设定", "识别特征", "表演节拍"):
+            if k not in t:
+                warn(f"角色动画没写“{k}：”（见 references/character-animation.md）")
+    cap = 7500 if cat.startswith("角色动画") else 6500
+    if len(t) > cap:
+        warn(f"主文件约 {len(t)} 字，偏长，一般控制在 {cap:,} 字以内")
+
+
 def check_v3(path):
     t = read(path)
     title = os.path.basename(path)[:-3]
@@ -2126,7 +2189,7 @@ def check_v3(path):
     act = section(t, "## 动作和镜头", "## 关键效果和做法")
     segs = re.findall(r"^第\s*([\d.]+)\s*–\s*([\d.]+)\s*秒（([^）]+)）", act, re.M)
     _tpp = os.path.join(os.path.dirname(path), os.path.basename(path)[:-3] + "考点说明.md")
-    _min_segs = 3 if os.path.exists(_tpp) and adv_version(open(_tpp, encoding="utf-8-sig").read()) >= (2, 7) else 4
+    _min_segs = 4 if os.path.exists(_tpp) and adv_version(open(_tpp, encoding="utf-8-sig").read()) < (2, 7) else 3
     if len(segs) < _min_segs:
         err(f"“动作和镜头”应至少有 {_min_segs} 个“第 X–Y 秒（段落名）”段落，现在有 {len(segs)} 个")
     if segs:
@@ -2188,9 +2251,13 @@ def check_v3(path):
     if not re.search(r"[两三四五2-5]\s*层", light):
         warn("“灯光和画面”没有写明分几层光（布光层次 ≥ 2 层）")
     tpp = os.path.join(folder, f"{title}考点说明.md")
-    v30 = not os.path.exists(tpp) and "最要紧的五件事" in t
+    v30 = not os.path.exists(tpp) and ("最要紧的五件事" in t or "--cat" in META)
     if v30:
         cat, tp_text = _meta_v30(t, folder)
+        if adv_version(tp_text) >= (3, 2):
+            check_v32(t, tp_text, folder, cat, T, segs)
+            report()
+            return
     else:
         cat = check_tp_file(path, require_cat=True)
         tp_text = open(tpp, encoding="utf-8-sig").read() if os.path.exists(tpp) else ""
