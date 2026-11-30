@@ -2084,6 +2084,31 @@ PROCESS_WORDS = [
 ]
 
 
+def _check_v35(t, tp_text, act, segs):
+    """进阶版 3.5：和验收标准直接挂钩的几条（事件的起因、过程和结果，阶段承接，动态四层）。"""
+    m = re.search(r"^因果链[：:]([^\n]+)", act, re.M)
+    links = [x for x in re.split(r"[；;]", m.group(1).strip().rstrip("。")) if x.strip()] if m else []
+    if len(links) < 3:
+        err("“动作和镜头”要写“因果链：”至少 3 环，用“；”隔开（验收要求有起因、过程和结果，前一阶段引出后一阶段，见 references/brief-v32.md 第三节）")
+    blocks = [b for b in re.split(r"^(?=第\s*[\d.]+\s*–\s*[\d.]+\s*秒（)", act, flags=re.M) if re.match(r"第\s*[\d.]+", b)]
+    for b in blocks[1:]:
+        name = re.match(r"第\s*[\d.]+\s*–\s*[\d.]+\s*秒（([^）]+)）", b)
+        first = re.split(r"[。：]", re.sub(r"^第[^，]*，", "", b, count=1), 1)[0]
+        first = "，".join(c for c in first.split("，") if not c.strip().startswith("镜头"))
+        if not re.search(FLOW_CARRY, first):
+            err(f"段落“{name.group(1) if name else '?'}”开头没有承接上一段（上一段的结果怎么引出这一段）")
+    body = _neg_free(section(t, "## 动作和镜头", "## 底线和限制"))
+    got = {k for k, pat in DYN_CLASSES.items() if re.search(pat, body)}
+    layers = {"主动作": "ABC", "次级": "DGE", "环境响应": "M", "氛围": "NK"}
+    miss = [n for n, ks in layers.items() if not any(k in got for k in ks)]
+    if miss:
+        err(f"动态缺少{'、'.join(miss)}层（主动作、次级、环境响应、氛围四层都要有，见 references/richness-dynamics.md）")
+    if len(got) < 10:
+        warn(f"动态形式大约只有 {len(got)} 类（{''.join(sorted(got))}），验收要求至少 10 类")
+    if not re.search(r"看点", act):
+        warn("“动作和镜头”没写看点（镜头慢下来、离主体约 2 米、停留 1 秒以上让细节看得清的 2–3 处）")
+
+
 def check_v32(t, tp_text, folder, cat, T, segs):
     """进阶版 3.2：主文件只写要生成的内容（画面、动作、镜头、光、色、材质）和相关的专业术语，
     不写给制作模型的检查和制作步骤。检查只管格式和硬规则，内容只给少量提醒。"""
@@ -2128,6 +2153,8 @@ def check_v32(t, tp_text, folder, cat, T, segs):
             hit = [x for x in terms if x in t]
             if len(hit) < 5:
                 warn(f"本类目的专业术语只写进了 {len(hit)} 个（可用的有：{'、'.join([x for x in terms if x not in t][:12])}）")
+    if adv_version(tp_text) >= (3, 5):
+        _check_v35(t, tp_text, act, segs)
     if adv_version(tp_text) >= (3, 3) and len(re.findall(r"高楼|楼栋|楼群|住宅楼|写字楼|大楼|楼面|超高层|塔楼|公寓楼|商住楼", scene)) >= 3:
         form = set(re.findall(r"层高|窗洞|退台|裙楼|楼顶|女儿墙|楼板|竖框|设备层|避难层|首层|楼型|电梯机房", scene))
         if len(form) < 4:
