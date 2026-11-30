@@ -84,6 +84,17 @@ def load_taxonomy(path):
     return cats, tags, beh
 
 
+def excluded_cats(path):
+    """类目表里标了“（不纳入）”的三级类目（例如角色动画/简易人形/写实人体），不能当主类目用。"""
+    out = set()
+    for x in [path] + EXTRA_TAX:
+        if os.path.exists(x):
+            for r in table_rows(open(x, encoding="utf-8-sig").read()):
+                if len(r) >= 7 and r[5].count("/") == 2 and "不纳入" in r[6]:
+                    out.add(r[5])
+    return out
+
+
 def _load_taxonomy_file(path):
     t = open(path, encoding="utf-8-sig").read()
     cats = set()
@@ -954,7 +965,8 @@ ROBOT_KNOWN = (r"Atlas|Optimus|Spot|Sophia|Ameca|ASIMO|Figure 0\d|Unitree|宇树
                r"终结者|T-800|瓦力|WALL-E|超能陆战队|高达|新世纪福音战士|变形金刚|阿童木|哆啦A梦|机器猫|C-3PO|R2-D2|BB-8|钢铁侠|"
                r"Ex Machina|底特律|Detroit|西部世界|赛博坦")
 ROBOT_DRIVES = r"发条|蒸汽活塞|气缸|凸轮|擒纵|无刷电机|电机|减速器|推杆|丝杠|液压缸|人工肌肉|钢丝绳|同步带|连杆|舵机"
-PEOPLE = r"行人|路人|人群|老人|小孩|孩子|男人|女人|少年|少女|姑娘|老师傅|游客|一个人|两个人"
+PEOPLE = r"行人|路人|人群|老人|小孩|孩子|男人|女人|少年|少女|姑娘|老师傅|游客|乘客|摊主"
+LIMBS = r"腿|(?<![山墙])脚(?!下|边)|爪|蹄|前肢|后肢|手臂|胳膊|双手|手指|手掌|(?<![扶把])手(?![工法艺感柄机电])|臂"
 CARD = {
     "人物": [(r"\d+\s*岁|岁上下|中年|老年|老人|少年|少女|青年|孩子|小女孩|小男孩", "年龄段"), (r"个头", "头身比"),
            (r"\d+\s*(?:厘米|米)", "身高"), (r"体型|身材|偏瘦|偏胖|壮|瘦|胖", "体型"), (r"脸", "脸型"),
@@ -1010,11 +1022,16 @@ def _check_character(t, tp_text, folder):
     if mm:
         err(f"正文正面写了“{mm.group(0)}”：动作和表情用关键帧、骨骼和形态键做，不用外部动作数据")
     if kind != "人物":
-        mm = re.search(PEOPLE, _neg_free(scene + act))
+        clauses = [c for c in re.split(r"[。；，,\n]", scene + act)
+                   if not re.search(r"没有|没|无|别|不|像|如同|那么|一样|尺度参照|高的", c)]
+        mm = re.search(PEOPLE, "。".join(clauses))
         if mm:
             err(f"画面里出现了人（“{mm.group(0)}”）：只有写实人物、风格化人物两类可以有人")
     elif re.search(r"三个人|几个人|一群人|人群", pos):
         err("人物片最多 1–2 个原创人物")
+    look = _tag(tp_text, "视觉造型")
+    if kind in ("动物", "幻想生物") and look == "写实":
+        err(f"{kind}类目按卡通或半写实做（类目表不纳入写实动物和写实幻想生物），检查时要给 --style 卡通或 --style 半写实")
 
     m = re.search(r"识别特征[：:]([^\n]+)", t)
     if not m or len([x for x in re.split(r"[；;]", m.group(1)) if x.strip()]) < 5:
@@ -1047,15 +1064,15 @@ def _check_character(t, tp_text, folder):
             err("没写眨眼的时机（第几秒眨、隔几秒一次，眨眼跟着转头或想法变化）")
     if not re.search(CHAR_EMO, act):
         err("“动作和镜头”没写角色的情绪（开心、疲惫、紧张、好奇……）")
-    elif not re.search(rf"(?:{CHAR_EMO})[^。]{{0,40}}(?:快|慢|幅度|停|拖|收|弹|小|大)", act):
+    elif not re.search(rf"(?:{CHAR_EMO})[^。]{{0,40}}(?:快|慢|幅度|停|拖|收着|弹|节奏|放慢|加快)", act):
         err("没写情绪怎么改变节奏（快慢、幅度、停多久，见 references/character-animation.md 第四节）")
-    if re.search(r"腿|脚|爪|蹄|手|足|臂", scene):
+    if re.search(LIMBS, scene):
         if not re.search(r"(?:IK|反向动力学)[^。]{0,40}(?:FK|正向动力学)|(?:FK|正向动力学)[^。]{0,40}(?:IK|反向动力学)", t):
             err("没写 IK/FK 怎么分工和切换（支撑、抓握用 IK，甩动、挥动用 FK）")
         if not re.search(r"锁脚|锁手|锁住|钉住|钉在|地板约束|子级约束", t):
             err("没写支撑脚和抓握的手怎么锁住（地板约束、子级约束或 IK 钉住）")
-    mr = re.search(r"镜头路线[：:]([^\n]+)", act)
-    if mr and not re.search(r"脸|面部|眼睛|表情|面罩|摄像头|头部", mr.group(1)):
+    routes = "".join(_routes(act))
+    if routes and not re.search(r"脸|面部|眼睛|表情|面罩|摄像头|头部", routes):
         err("“镜头路线：”没交代脸：起幅、落幅或靠近的那一刻，脸或眼睛在画面哪里、占多大")
     if not re.search(r"(?:脸|头|面部|面罩)[^。]{0,16}(?:占|画面高度)", act):
         warn("没写表情关键时刻脸在画面里占多大")
@@ -2036,6 +2053,8 @@ def _meta_v30(t, folder):
         err("进阶版 3.0 只有主文件：检查时要用 --cat 给出主类目，例如 --cat 场景动画/自然环境/森林植被")
     elif cats and cat not in cats:
         err(f"主类目“{cat}”不在类目表中")
+    elif cat in excluded_cats(tax):
+        err(f"主类目“{cat}”在类目表里标着不纳入（人物用角色动画/写实人物或风格化人物，动物用卡通动物的类目）")
     mt = re.search(r"视觉基调[：:]\s*([^。，,\s（(]+)", section(t, "## 灯光和画面", "## 底线和限制"))
     lines = [f"**规范版本**：进阶版 {skill_version()}", f"**主类目**：{cat}", f"**视觉基调**：{mt.group(1) if mt else ''}"]
     for k, (g, d) in META_KEYS.items():
