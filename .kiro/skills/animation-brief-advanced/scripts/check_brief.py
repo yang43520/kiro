@@ -2155,6 +2155,13 @@ def check_v32(t, tp_text, folder, cat, T, segs):
                 warn(f"本类目的专业术语只写进了 {len(hit)} 个（可用的有：{'、'.join([x for x in terms if x not in t][:12])}）")
     if adv_version(tp_text) >= (3, 5):
         _check_v35(t, tp_text, act, segs)
+    if adv_version(tp_text) >= (3, 6) and "--stylized-ok" not in META:
+        city = cat.startswith("场景动画/城市街景") or (cat.startswith("场景动画") and "赛博朋克" in t)
+        shape, render = _tag(tp_text, "视觉造型"), _tag(tp_text, "渲染风格")
+        if city and (shape != "写实" or render != "真实渲染"):
+            err(f"城市和赛博朋克场景默认按写实做（视觉造型“写实”、渲染风格“真实渲染”），现在是“{shape}”“{render}”；用户明确要风格化时加 --stylized-ok，并在回复里说明")
+        elif adv_version(tp_text) >= (3, 6) and cat.startswith("场景动画/建筑空间/建筑外观") and shape != "写实":
+            warn("建筑外观（古城、街区）一般也按写实做，确认是用户要的风格化")
     if adv_version(tp_text) >= (3, 3) and len(re.findall(r"高楼|楼栋|楼群|住宅楼|写字楼|大楼|楼面|超高层|塔楼|公寓楼|商住楼", scene)) >= 3:
         form = set(re.findall(r"层高|窗洞|退台|裙楼|楼顶|女儿墙|楼板|竖框|设备层|避难层|首层|楼型|电梯机房", scene))
         if len(form) < 4:
@@ -2405,6 +2412,8 @@ def main():
     for i, a in enumerate(args):
         if a == "--cut":
             META["--cut"] = True
+        elif a == "--stylized-ok":
+            META["--stylized-ok"] = True
         elif a in META_KEYS or a in ("--cat", "--ver"):
             META[a] = args[i + 1] if i + 1 < len(args) else ""
     if "--taxonomy" in args:
