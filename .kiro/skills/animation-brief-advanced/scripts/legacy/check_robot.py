@@ -3,7 +3,9 @@
 
 先按 animation-brief-advanced 1.8 的全部规则检查（换上机器人类目、机器人制作底线，以及人物和机器人的基调），再查机器人部分。
 
-用法：python3 check_robot.py <任务文件夹>/<标题>.md
+3.1 起并入进阶版，只用来检查 3.0 以前、带考点说明的旧任务；新任务用 scripts/check_brief.py。
+
+用法：python3 <skill 目录>/scripts/legacy/check_robot.py <任务文件夹>/<标题>.md
 """
 import importlib.util
 import json
@@ -12,10 +14,9 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REF = os.path.join(HERE, "..", "references")
-SKILLS = os.path.join(HERE, "..", "..")
-ADV = os.path.join(SKILLS, "animation-brief-advanced", "scripts", "check_brief.py")
-CHAR_TONES = os.path.join(SKILLS, "character-animation", "references", "character-tones.md")
+REF = os.path.join(HERE, "..", "..", "references", "robot")
+ADV = os.path.join(HERE, "..", "check_brief.py")
+CHAR_TONES = os.path.join(HERE, "..", "..", "references", "character", "character-tones.md")
 if not os.path.exists(ADV):
     print("找不到 animation-brief-advanced/scripts/check_brief.py：几个 skill 要放在同一个 skills 目录下")
     sys.exit(2)
@@ -89,8 +90,6 @@ def robot_checks(path):
     tp = open(tp_path, encoding="utf-8-sig").read() if os.path.exists(tp_path) else ""
     e0, w0 = len(cb.ERR), len(cb.WARN)
     pos = cb._neg_free(t)
-    if "/references/example" not in os.path.abspath(folder).replace(os.sep, "/"):
-        _adv_version_warn(tp)
     scene = _sec(t, "## 场景和主体", "## 动作和镜头")
     act = _sec(t, "## 动作和镜头", "## 关键效果和做法")
     eff = _sec(t, "## 关键效果和做法", "## 灯光和画面")

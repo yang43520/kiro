@@ -1,11 +1,4 @@
----
-name: character-animation
-description: 人物动画 skill。专门写以原创人物为主角的 Blender 5.0 动画方案：先定写实或风格化路线，再把形体比例、面部结构、皮肤毛发服装、表情和表演动作都按真实规律写进主文件，并堵住人物最常见的穿帮（比例不对、恐怖谷、滑步、穿衣穿模、手指穿过物体、表情僵死）。用于"做一个人物动画""角色表演""人物特写""人物动作"等任务。Turns a character idea into creative directions, then into a colloquial but technically precise Blender 5.0 brief with a rubric.json, focused on human characters.
-metadata:
-  author: yang43520
-  version: "1.0"
-  based_on: "animation-brief-advanced 1.6"
----
+> **存档**：这是并入进阶版之前的人物动画 skill（character-animation 1.0）的原文，3.1 起不再单独使用。新任务按 `../character-animation.md` 和 `../../SKILL.md` 写，只交主文件；这里的考点说明、rubric、设定卡写进考点说明等要求只适用于旧任务，旧任务用 `scripts/legacy/check_character.py` 检查。文中的 `references/…` 路径现在是本目录下的文件。
 
 # 人物动画（character-animation）
 

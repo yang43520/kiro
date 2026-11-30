@@ -1,11 +1,4 @@
----
-name: bionic-robot
-description: 仿生机器人动画 skill。专门写以真实动物（包括人）为原型的原创机器人 Blender 5.0 动画：人形机器人、四足机器人、仿生鸟、仿生鱼和蛇、多足机器人。先选原型，再把骨骼、关节、肌肉、肌腱、皮肤一一对应到框架、关节自由度、驱动器、绳驱和外壳，面部和四肢按原型的解剖来构造，材质和动作按真实机器人来写，堵住机器人最常见的穿帮（比例不像原型、关节转不动或转过头、外壳互穿、滑步、动作像生物又像玩具、像某个现成机器人）。用于"做一个机器人动画""人形机器人""仿生机器人""机器狗"等任务。
-metadata:
-  author: yang43520
-  version: "1.1"
-  based_on: "animation-brief-advanced 1.8, character-animation 1.0"
----
+> **存档**：这是并入进阶版之前的仿生机器人 skill（bionic-robot 1.1）的原文，3.1 起不再单独使用。新任务按 `../character-animation.md` 和 `../../SKILL.md` 写，只交主文件；这里的考点说明、rubric、设定卡写进考点说明等要求只适用于旧任务，旧任务用 `scripts/legacy/check_robot.py` 检查。文中的 `references/…` 路径现在是本目录下的文件。
 
 # 仿生机器人动画（bionic-robot）
 

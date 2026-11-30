@@ -14,7 +14,11 @@
 2.x 格式：主文件 <标题>.md（含“## Prompt 与剧本”），同时核对 <标题>剧本.md 和 <标题>考点说明.md。
 1.x 格式：<标题>_制作需求.md 和对应剧本。
 
-用法：python3 check_brief.py <任务文件夹>/<标题>.md [--taxonomy 路径]
+进阶版 3.0 起只有主文件：类目和标签用命令行给（--cat、--style、--render、--rhythm、--timing、--bg、--mat、--cut），
+规范版本跟 SKILL.md 走，--ver 可以指定。3.1 起合并人物和机器人的类目、底线和基调，类目是角色动画时再查角色部分。
+
+用法：python3 check_brief.py <任务文件夹>/<标题>.md --cat 一级/二级/三级 [其他标签] [--ver 3.0]
+      python3 check_brief.py <任务文件夹>/<标题>.md [--taxonomy 路径]
       python3 check_brief.py <任务文件夹>/<标题>_制作需求.md [--taxonomy 路径]
 退出码：有 ERROR 时为 1，否则为 0。
 """
@@ -64,7 +68,23 @@ def table_rows(text):
     return rows
 
 
+CHAR_REF = os.path.join(HERE, "..", "references", "character")
+ROBOT_REF = os.path.join(HERE, "..", "references", "robot")
+EXTRA_TAX = [os.path.join(CHAR_REF, "character-taxonomy.md"), os.path.join(ROBOT_REF, "robot-taxonomy.md")]
+EXTRA_BASE = [os.path.join(CHAR_REF, "character-baseline.md"), os.path.join(ROBOT_REF, "robot-baseline.md")]
+EXTRA_TONES = [os.path.join(CHAR_REF, "character-tones.md"), os.path.join(ROBOT_REF, "robot-tones.md")]
+
+
 def load_taxonomy(path):
+    """3.1 起人物和机器人的类目并进来了：正式类目表之外，再认 references/character 和 references/robot 里的类目。"""
+    cats, tags, beh = _load_taxonomy_file(path)
+    for x in EXTRA_TAX:
+        if os.path.exists(x) and os.path.abspath(x) != os.path.abspath(path):
+            cats |= _load_taxonomy_file(x)[0]
+    return cats, tags, beh
+
+
+def _load_taxonomy_file(path):
     t = open(path, encoding="utf-8-sig").read()
     cats = set()
     sec2 = t.split("## 二、")[1].split("## 三、")[0] if "## 二、" in t else ""
@@ -297,6 +317,17 @@ def _plugin_key(name):
 
 
 def load_baseline(path):
+    """3.1 起再合进人物（T11–T13）和机器人（T14–T16）的制作底线。"""
+    rows, mods = _load_baseline_file(path)
+    for x in EXTRA_BASE:
+        if os.path.exists(x) and os.path.abspath(x) != os.path.abspath(path):
+            r2, m2 = _load_baseline_file(x)
+            rows.update(r2)
+            mods.update(m2)
+    return rows, mods
+
+
+def _load_baseline_file(path):
     t = open(path, encoding="utf-8-sig").read()
     rows, mods = {}, {}
     for line in t.splitlines():
@@ -397,15 +428,25 @@ def _range(cell):
 
 
 def load_tones(folder):
+    """视觉基调表；3.1 起再合进人物（剧情电影、动画长片）和机器人（科技发布）的基调。"""
     p = find_up(folder, ".kiro/skills/animation-brief-advanced/references/visual-tones.md") \
         or os.path.join(HERE, "..", "references", "visual-tones.md")
     if not os.path.exists(p):
         return None
+    out = _tones_file(p, {})
+    if not out:
+        return None
+    for x in EXTRA_TONES:
+        if os.path.exists(x):
+            _tones_file(x, out)
+    return out
+
+
+def _tones_file(p, out):
     rows = table_rows(open(p, encoding="utf-8-sig").read())
     if not rows:
-        return None
+        return out
     head = rows[0]
-    out = {}
     for r in rows[1:]:
         if len(r) != len(head):
             continue
@@ -884,7 +925,7 @@ def _check_stylized(t, tp_text, folder):
             if not re.search(pat, t):
                 err(f"风格化（2.1）：{k}没写{label}（见 references/stylized.md）")
     cat = re.search(r"\*\*主类目\*\*[：:]\s*(\S+)", tp_text or "")
-    if adv_version(tp_text) >= (2, 9) and cat and cat.group(1).startswith("角色动画/动物") and "卡通" in tags:
+    if (2, 9) <= adv_version(tp_text) < (3, 1) and cat and cat.group(1).startswith("角色动画/动物") and "卡通" in tags:
         m = re.search(r"识别特征[：:]([^\n]+)", t)
         if not m or len([x for x in re.split(r"[；;]", m.group(1)) if x.strip()]) < 5:
             err("风格化（2.9）：卡通动物要写一句“识别特征：”，至少 5 处，用“；”隔开，每处写形状、位置和大小（见 references/stylized.md 第二节）")
@@ -901,6 +942,243 @@ def _check_stylized(t, tp_text, folder):
                 err(f"风格化（2.1）：rubric 缺少关键项“{dn}”")
         except Exception:
             pass
+
+
+CHAR_EMO = r"开心|高兴|兴奋|得意|满足|放松|疲惫|累|困|紧张|害怕|慌|好奇|犹豫|惊讶|吃惊|委屈|失落|生气|着急|害羞|专注|不耐烦|骄傲|心疼"
+CHAR_EYEW = r"眼睛|眼神|视线|目光|眼珠|摄像头|镜头模组"
+CHAR_EYE = r"角膜缘|角膜|虹膜|眼睑|泪线|泪阜|眼白|睫毛"
+CHAR_FACE = r"眉弓|颧骨|鼻梁|下颌|鼻唇沟|颊脂|人中|下巴"
+CHAR_AU = r"眉头内侧上抬|眉尾上抬|皱眉|眯眼|睁大|脸颊上提|嘴角上扬|嘴角下拉|抿嘴|皱鼻|上唇上提|下巴上推|嘴角往两侧"
+CHAR_UNCANNY = [r"湿润|反光", r"焦点", r"眨眼", r"次表面散射", r"牙齿|牙龈", r"眼轮匝肌", r"不对称", r"呼吸", r"发际线", r"胸锁乳突肌|脖子"]
+ROBOT_KNOWN = (r"Atlas|Optimus|Spot|Sophia|Ameca|ASIMO|Figure 0\d|Unitree|宇树|波士顿动力|擎天柱|阿特拉斯|"
+               r"终结者|T-800|瓦力|WALL-E|超能陆战队|高达|新世纪福音战士|变形金刚|阿童木|哆啦A梦|机器猫|C-3PO|R2-D2|BB-8|钢铁侠|"
+               r"Ex Machina|底特律|Detroit|西部世界|赛博坦")
+ROBOT_DRIVES = r"发条|蒸汽活塞|气缸|凸轮|擒纵|无刷电机|电机|减速器|推杆|丝杠|液压缸|人工肌肉|钢丝绳|同步带|连杆|舵机"
+PEOPLE = r"行人|路人|人群|老人|小孩|孩子|男人|女人|少年|少女|姑娘|老师傅|游客|一个人|两个人"
+CARD = {
+    "人物": [(r"\d+\s*岁|岁上下|中年|老年|老人|少年|少女|青年|孩子|小女孩|小男孩", "年龄段"), (r"个头", "头身比"),
+           (r"\d+\s*(?:厘米|米)", "身高"), (r"体型|身材|偏瘦|偏胖|壮|瘦|胖", "体型"), (r"脸", "脸型"),
+           (r"发", "发型发色"), (r"穿|衣|裙|裤|褂|衫|服", "服装"), (r"性格|脾气|性子", "性格")],
+    "机器人": [(r"原型", "原型"), (r"工业写实|消费电子白壳|机械朋克", "外观路线"), (r"\d+\s*(?:厘米|米|毫米)", "尺寸"),
+            (r"材料|铝|钢|黄铜|紫铜|铸铁|碳纤维|塑料|橡胶|钛|陶瓷", "主要材料"), (ROBOT_DRIVES, "驱动方式"), (r"自由度", "自由度")],
+    "动物": [(r"物种|原型|一只|一头|一条", "物种"), (r"\d+\s*(?:厘米|米|毫米)", "尺寸"), (r"个头|头身", "头身比"),
+           (r"性格|脾气|性子", "性格")],
+    "幻想生物": [(r"\d+\s*(?:厘米|米|毫米)", "尺寸"), (r"身体[^。；]{0,10}(?:是|由)|做成|质地|材质|像[^。；]{0,8}一样", "身体是什么做的"),
+             (r"性格|脾气|性子", "性格")],
+    "角色": [(r"\d+\s*(?:厘米|米|毫米)", "尺寸"), (r"性格|脾气|性子", "性格")],
+}
+
+
+def _char_kind(cat):
+    if cat.startswith(("角色动画/写实人物", "角色动画/风格化人物")):
+        return "人物"
+    for k, pre in (("机器人", "角色动画/仿生机器人"), ("动物", "角色动画/动物"), ("幻想生物", "角色动画/幻想生物")):
+        if cat.startswith(pre):
+            return k
+    return "角色"
+
+
+def _check_character(t, tp_text, folder):
+    """进阶版 3.1：人物和机器人 skill 并进来以后，角色动画的四类主体（人物、卡通动物和萌宠、幻想生物、仿生机器人）
+    都按 references/character-animation.md 查：角色设定、识别特征、表演节拍、眼头身的先后和眨眼、情绪改变节奏、
+    IK/FK 和锁脚锁手、镜头路线里交代脸；人物和机器人再按 references/character/ 和 references/robot/ 查专项。"""
+    if adv_version(tp_text) < (3, 1):
+        return
+    mc = re.search(r"\*\*主类目\*\*[：:]\s*(\S+)", tp_text or "")
+    cat = mc.group(1) if mc else ""
+    if not cat.startswith("角色动画"):
+        return
+    kind = _char_kind(cat)
+    scene = section(t, "## 场景和主体", "## 动作和镜头")
+    act = section(t, "## 动作和镜头", "## 关键效果和做法")
+    eff = section(t, "## 关键效果和做法", "## 灯光和画面")
+    pos = _neg_free(t)
+    e0, w0 = len(ERR), len(WARN)
+
+    m = re.search(r"角色设定[：:]([^\n]+)", scene)
+    card = m.group(1) if m else ""
+    if not m:
+        err("“场景和主体”缺少一句“角色设定：”（这个角色是谁、多大、什么性格，见 references/character-animation.md 第二节）")
+    else:
+        need = CARD[kind] + ([(r"无脸面罩|机械脸|仿生脸", "面部路线")] if cat.endswith("人形机器人") else [])
+        miss = [label for pat, label in need if not re.search(pat, card)]
+        if miss:
+            err(f"“角色设定：”缺少{'、'.join(miss)}")
+    if not (re.search(r"原创", scene) and re.search(r"不像|不参照|不照搬", t)):
+        err("“场景和主体”要写明角色是原创的，并写一句不像任何真人、现有角色或产品")
+    mm = re.search(r"动作捕捉|动捕|面部捕捉|面捕|mocap|Mixamo|动作库", pos, re.I)
+    if mm:
+        err(f"正文正面写了“{mm.group(0)}”：动作和表情用关键帧、骨骼和形态键做，不用外部动作数据")
+    if kind != "人物":
+        mm = re.search(PEOPLE, _neg_free(scene + act))
+        if mm:
+            err(f"画面里出现了人（“{mm.group(0)}”）：只有写实人物、风格化人物两类可以有人")
+    elif re.search(r"三个人|几个人|一群人|人群", pos):
+        err("人物片最多 1–2 个原创人物")
+
+    m = re.search(r"识别特征[：:]([^\n]+)", t)
+    if not m or len([x for x in re.split(r"[；;]", m.group(1)) if x.strip()]) < 5:
+        err("要写一句“识别特征：”，至少 5 处，用“；”隔开，每处写形状、位置和大小（一眼认出是谁、是什么物种）")
+    if kind == "动物" and not re.search(r"色块[^。]{0,40}(?:照片|参考)|(?:照片|参考)[^。]{0,40}色块", t):
+        err("灰模自查要加一张只有色块的正面和侧面图，和这个物种的照片比色块位置")
+
+    m = re.search(r"表演节拍[：:]([^\n]+)", act)
+    if not m:
+        err("“动作和镜头”缺少一句“表演节拍：”（3–5 拍，每拍写角色想干什么、预备、重心往哪走、停在哪个姿势）")
+    else:
+        beats = [x for x in re.split(r"[；;]", m.group(1)) if x.strip()]
+        if not 3 <= len(beats) <= 5:
+            err(f"表演节拍应为 3–5 拍，用“；”隔开，现在有 {len(beats)} 拍")
+        for i, b in enumerate(beats, 1):
+            if not re.search(r"想|要|打算|决定|忍不住|舍不得|以为|试着|看到|听到|发现|觉得|被|没想到", b):
+                err(f"表演节拍第 {i} 拍没写角色想干什么，或是被什么触动的（意图或动机）")
+            if not re.search(r"停|定格|顿|僵|稳住|愣|定住", b):
+                err(f"表演节拍第 {i} 拍没写停在哪个姿势（定格或停住）")
+        for k in ("预备", "重心"):
+            if k not in m.group(1):
+                err(f"表演节拍没写{k}")
+    eyeless = bool(re.search(r"没有眼睛|没长眼睛|无眼", scene))
+    face = re.search(r"无脸面罩|机械脸|仿生脸", card + scene)
+    if not eyeless:
+        if not re.search(rf"(?:{CHAR_EYEW})[^。]{{0,6}}先[^。]{{0,40}}头[^。]{{0,40}}(?:身|肩|躯干|胸|腰|髋|背)", t):
+            err("没写眼、头、身的先后（视线先到，头跟上，身体最后转）")
+        blink_ok = kind != "机器人" or (face and face.group(0) == "仿生脸")
+        if blink_ok and not re.search(r"眨眼[^。]{0,24}(?:\d+(?:\.\d+)?\s*秒|第\s*[\d.]+\s*秒)|(?:第\s*[\d.]+\s*秒|\d+(?:\.\d+)?\s*秒)[^。]{0,24}眨眼", t):
+            err("没写眨眼的时机（第几秒眨、隔几秒一次，眨眼跟着转头或想法变化）")
+    if not re.search(CHAR_EMO, act):
+        err("“动作和镜头”没写角色的情绪（开心、疲惫、紧张、好奇……）")
+    elif not re.search(rf"(?:{CHAR_EMO})[^。]{{0,40}}(?:快|慢|幅度|停|拖|收|弹|小|大)", act):
+        err("没写情绪怎么改变节奏（快慢、幅度、停多久，见 references/character-animation.md 第四节）")
+    if re.search(r"腿|脚|爪|蹄|手|足|臂", scene):
+        if not re.search(r"(?:IK|反向动力学)[^。]{0,40}(?:FK|正向动力学)|(?:FK|正向动力学)[^。]{0,40}(?:IK|反向动力学)", t):
+            err("没写 IK/FK 怎么分工和切换（支撑、抓握用 IK，甩动、挥动用 FK）")
+        if not re.search(r"锁脚|锁手|锁住|钉住|钉在|地板约束|子级约束", t):
+            err("没写支撑脚和抓握的手怎么锁住（地板约束、子级约束或 IK 钉住）")
+    mr = re.search(r"镜头路线[：:]([^\n]+)", act)
+    if mr and not re.search(r"脸|面部|眼睛|表情|面罩|摄像头|头部", mr.group(1)):
+        err("“镜头路线：”没交代脸：起幅、落幅或靠近的那一刻，脸或眼睛在画面哪里、占多大")
+    if not re.search(r"(?:脸|头|面部|面罩)[^。]{0,16}(?:占|画面高度)", act):
+        warn("没写表情关键时刻脸在画面里占多大")
+    ERR[e0:] = [f"角色（3.1）：{x}" for x in ERR[e0:]]
+    WARN[w0:] = [f"角色（3.1）：{x}" for x in WARN[w0:]]
+    if kind == "人物":
+        _check_human(t, tp_text, cat, scene, act, eff, pos)
+    elif kind == "机器人":
+        _check_robot(t, cat, card, scene, act, eff, pos)
+
+
+def _check_human(t, tp_text, cat, scene, act, eff, pos):
+    """人物：原人物 skill 的检查（references/character/）。路线按类目定。"""
+    e0, w0 = len(ERR), len(WARN)
+    route = "写实" if "写实人物" in cat else "风格化"
+    look = _tag(tp_text, "视觉造型")
+    if route == "写实" and look and look != "写实":
+        err(f"类目是写实人物，--style 却是“{look}”")
+    if route == "风格化" and look == "写实":
+        err("类目是风格化人物，--style 要给卡通或半写实")
+    if not re.search(r"\d+(?:\.\d+)?\s*(?:–\s*\d+(?:\.\d+)?\s*)?个头", scene):
+        err("没写头身比（例如“约 7 个头”，见 references/character/anatomy-proportions.md）")
+    if not re.search(r"(?:身高|高约|个子)[^。]{0,8}\d+\s*(?:厘米|米)", scene):
+        err("没写身高（带单位）")
+    if not re.search(r"灰模[^。]{0,40}(?:比例格|头高|侧面|正面)", t):
+        err("灰模自查要包括人物比例（正面、侧面加比例格）")
+    if len(set(re.findall(CHAR_EYE, t))) < 3:
+        err("眼睛写得不够：角膜、虹膜、眼睑厚度、泪线、泪阜、睫毛里至少写三样")
+    if len(set(re.findall(CHAR_FACE, scene))) < 2:
+        err("面部骨相和软组织写得不够：眉弓、颧骨、鼻梁、下颌、鼻唇沟、颊脂垫里至少写两样")
+    if not (re.search(r"动作单元|AU\d", t) or len(set(re.findall(CHAR_AU, t))) >= 3):
+        err("表情没有按面部动作单元写（例如“眉头内侧上抬加嘴角下拉”，见 references/character/face-expression.md）")
+    if not re.search(r"不对称|一边嘴角|一侧嘴角|一边眉", t):
+        err("表情没写左右不对称")
+    if not re.search(r"眉眼先|眼睛先|眉先|眼先|先动[^。]{0,10}嘴|嘴后动", t):
+        err("表情没写先后（眉眼先动、嘴后动）")
+    if re.search(r"笑", act) and route == "写实" and "眼轮匝肌" not in t:
+        err("写实人物笑的时候要写眼轮匝肌收缩（只动嘴角是假笑）")
+    if route == "写实":
+        for k, msg in ((r"次表面散射", "次表面散射"), (r"毛孔", "毛孔分区"), (r"高光[^。]{0,12}(?:碎|打碎|油)|T 区|油亮", "高光的碎变化")):
+            if not re.search(k, t):
+                err(f"写实皮肤缺少{msg}（见 references/character/skin-hair-cloth.md）")
+        hits = sum(1 for p in CHAR_UNCANNY if re.search(p, t))
+        if hits < 6:
+            err(f"恐怖谷清单只落实了 {hits} 条，写实路线至少写进 6 条（见 references/character/style-routes.md 第三节）")
+    else:
+        mm = re.search(r"毛孔|照片贴图的皮肤|皮肤照片", pos)
+        if mm:
+            err(f"风格化路线正面写了“{mm.group(0)}”：风格化比例配写实皮肤是禁配")
+    if re.search(r"头发|发型|发丝|辫|发梢", scene):
+        if "曲线毛发" not in t:
+            err("头发没写做法（用曲线毛发：引导毛、成簇、碎发）")
+        if "发际线" not in t:
+            warn("头发没写发际线的过渡（稀疏的短碎发，不是一条硬边）")
+    if re.search(r"裙|外套|围巾|斗篷|衣角|长袍|褂|衫", t) and not re.search(r"布料模拟|修正形态键", t):
+        err("写了服装，但没写服装怎么动（布料模拟以身体为碰撞体，或贴身部分跟骨骼加修正形态键）")
+    for k, msg in ((r"预备", "预备动作"), (r"重心", "重心"), (r"跟随|余摆|滞后", "跟随和余摆"), (r"视线|眼神|眼睛先", "视线")):
+        if not re.search(k, act + eff):
+            err(f"表演缺少{msg}（见 references/character/performance-motion.md）")
+    if "呼吸" not in t:
+        warn("没写呼吸：静止时胸口和肩也跟着呼吸起伏")
+    if re.search(r"拿|握|抓|捏|递|接过|端起|扶", act) and not re.search(r"手指|指腹|指尖|指节", t):
+        err("有手拿东西的动作，但没写手指和指腹怎么贴住物体")
+    if not re.search(r"(?:近景|特写)[^。]{0,60}(?:脸|面部|眼睛)|(?:脸|面部)[^。]{0,30}(?:占|画面高度)", act):
+        warn("表情的关键时刻没有一段近景或特写")
+    ERR[e0:] = [f"人物（3.1）：{x}" for x in ERR[e0:]]
+    WARN[w0:] = [f"人物（3.1）：{x}" for x in WARN[w0:]]
+
+
+def _check_robot(t, cat, card, scene, act, eff, pos):
+    """仿生机器人：原机器人 skill 的检查（references/robot/）。原型、外观路线和面部路线从“角色设定：”里读。"""
+    e0, w0 = len(ERR), len(WARN)
+    humanoid = cat.endswith("人形机器人")
+    look = re.search(r"工业写实|消费电子白壳|机械朋克", card)
+    face = re.search(r"无脸面罩|机械脸|仿生脸", card)
+    if len(set(re.findall(r"工业写实|消费电子白壳|机械朋克", card))) > 1:
+        err("外观只走一条路线：工业写实、消费电子白壳、机械朋克选一个")
+    if not re.search(r"原型", scene):
+        err("“场景和主体”要写明机器人的原型（以什么动物或人为原型、借了哪些结构）")
+    mm = re.search(ROBOT_KNOWN, pos)
+    if mm:
+        err(f"正文出现了现有机器人或作品的名字：“{mm.group(0)}”，机器人要原创")
+    if humanoid and not re.search(r"\d+(?:\.\d+)?\s*个头", scene):
+        err("人形机器人没写头身比（例如“约 7.5 个头”）")
+    if not re.search(r"身高|体长|肩高|翼展|全长", scene):
+        err("没写机器人的尺寸（身高、体长、肩高或翼展）")
+    if "自由度" not in t:
+        err("没写关节的自由度（见 references/robot/bio-mech-mapping.md）")
+    if len(re.findall(r"\d+\s*°|\d+\s*度", t)) < 3:
+        err("关节转动范围写得不够：至少写三处带度数的转动范围")
+    if len(set(re.findall(ROBOT_DRIVES, t))) < 2:
+        err("没写清驱动方式（电机加减速器、推杆、液压缸、钢丝绳、同步带、连杆里至少两种）")
+    if not re.search(r"(?:间隙|缝)[^。]{0,12}\d+(?:–\d+)?\s*毫米|\d+(?:–\d+)?\s*毫米[^。]{0,8}(?:间隙|的缝)", t):
+        err("没写外壳的分缝或关节处的间隙（带毫米）")
+    if not re.search(r"旋转限制约束|限制旋转约束", t):
+        err("没写旋转限制约束（每个关节的转动范围）")
+    if "父子级" not in t:
+        err("没写刚性零件用父子级绑定")
+    if not re.search(r"质心|重心", act + eff):
+        err("没写平衡：质心或重心在支撑面内")
+    if not re.search(r"过冲|伺服", t):
+        err("没写电机的动作特性（到位的极小过冲、静止时的伺服修正）")
+    if not re.search(r"线缆|护套|管", t):
+        warn("没写线缆、护套或管路：跨关节处的弯曲余量和余摆")
+    if humanoid:
+        if not face:
+            err("人形机器人的“角色设定：”要写面部路线（无脸面罩、机械脸或仿生脸）")
+        if not (re.search(r"手指|指节", t) and "拇指" in t and "指腹" in t):
+            err("人形机器人的手要写手指分节、拇指对掌和指腹（橡胶垫）")
+        if face and face.group(0) == "仿生脸" and not re.search(r"动作单元|AU\d", t):
+            err("仿生脸要按面部动作单元写驱动点（见 references/character/face-expression.md）")
+        if not re.search(r"视线|摄像头|镜头模组", scene + act):
+            err("人形机器人要写眼睛（摄像头）的位置和视线")
+    if look and look.group(0) == "消费电子白壳" and re.search(r"油管|液压管|裸露的线缆", pos):
+        warn("消费电子白壳路线里出现了外露的油管或线缆，确认没有混进工业写实")
+    if look and look.group(0) == "机械朋克":
+        m2 = re.search(r"屏幕|霓虹|灯带|LED|塑料白壳|电子元件|无刷电机|锂电", pos)
+        if m2:
+            err(f"机械朋克路线里出现了“{m2.group(0)}”，这条路线只用发条、蒸汽、齿轮和连杆，不混进电子元件")
+        if not re.search(r"黄铜|紫铜|铸铁", t):
+            err("机械朋克路线要写黄铜、紫铜或铸铁这些主材料")
+    ERR[e0:] = [f"机器人（3.1）：{x}" for x in ERR[e0:]]
+    WARN[w0:] = [f"机器人（3.1）：{x}" for x in WARN[w0:]]
 
 
 def _check_checklist(t, tp_text, folder):
@@ -1300,6 +1578,7 @@ def check_adv(t, tp_text, T, segs, folder):
     _check_vehicles(t, tp_text, folder)
     _check_lighting(t, tp_text, folder)
     _check_stylized(t, tp_text, folder)
+    _check_character(t, tp_text, folder)
     _check_checklist(t, tp_text, folder)
     _check_camera(t, tp_text, folder)
     _check_color(t, tp_text, folder)
@@ -1734,8 +2013,22 @@ META_KEYS = {"--style": ("视觉造型", "写实"), "--render": ("渲染风格",
              "--timing": ("时序结构", "多段序列"), "--bg": ("背景环境", "完整场景"), "--mat": ("材质质感", "")}
 
 
+def skill_version():
+    """SKILL.md 里写的当前版本（3.1 起只有主文件的任务按它查，也可以用 --ver 指定）。"""
+    v = META.get("--ver", "")
+    if not v:
+        sk = os.path.join(HERE, "..", "SKILL.md")
+        m = re.search(r'version:\s*"(\d+\.\d+)"', open(sk, encoding="utf-8-sig").read()) if os.path.exists(sk) else None
+        v = m.group(1) if m else "3.0"
+    if not re.fullmatch(r"\d+\.\d+", v) or tuple(map(int, v.split("."))) < (3, 0):
+        err(f"--ver 应写成 3.0 或更高的版本号，现在是“{v}”")
+        v = "3.0"
+    return v
+
+
 def _meta_v30(t, folder):
-    """进阶版 3.0：只交主文件，不再有考点说明。类目和几个会改变检查规则的标签由命令行给，拼成一份内部用的说明。"""
+    """进阶版 3.0：只交主文件，不再有考点说明。类目和几个会改变检查规则的标签由命令行给，拼成一份内部用的说明。
+    3.1 起规范版本跟 SKILL.md 走（--ver 可以指定，例如用 --ver 3.0 查 3.0 写的任务）。"""
     cat = META.get("--cat", "")
     tax = find_up(folder, ".kiro/steering/animation-taxonomy.md") or os.path.join(HERE, "..", "references", "animation-taxonomy.md")
     cats, tags, _ = load_taxonomy(tax) if os.path.exists(tax) else (set(), {}, set())
@@ -1744,7 +2037,7 @@ def _meta_v30(t, folder):
     elif cats and cat not in cats:
         err(f"主类目“{cat}”不在类目表中")
     mt = re.search(r"视觉基调[：:]\s*([^。，,\s（(]+)", section(t, "## 灯光和画面", "## 底线和限制"))
-    lines = ["**规范版本**：进阶版 3.0", f"**主类目**：{cat}", f"**视觉基调**：{mt.group(1) if mt else ''}"]
+    lines = [f"**规范版本**：进阶版 {skill_version()}", f"**主类目**：{cat}", f"**视觉基调**：{mt.group(1) if mt else ''}"]
     for k, (g, d) in META_KEYS.items():
         v = META.get(k, d)
         for n in [x for x in re.split(r"[、,，]", v) if x]:
@@ -1992,7 +2285,7 @@ def main():
     for i, a in enumerate(args):
         if a == "--cut":
             META["--cut"] = True
-        elif a in META_KEYS or a == "--cat":
+        elif a in META_KEYS or a in ("--cat", "--ver"):
             META[a] = args[i + 1] if i + 1 < len(args) else ""
     if "--taxonomy" in args:
         tax_path = args[args.index("--taxonomy") + 1]
