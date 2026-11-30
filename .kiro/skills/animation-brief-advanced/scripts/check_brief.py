@@ -2129,7 +2129,9 @@ def check_v32(t, tp_text, folder, cat, T, segs):
         if mm:
             err(f"画面里出现了人（“{mm.group(0)}”）：只有写实人物、风格化人物两类可以有人")
     # 3.2：不写检查和制作步骤
-    hits = [label for pat, label in PROCESS_WORDS if re.search(pat, t)]
+    v37 = adv_version(tp_text) >= (3, 7)
+    allowed = {"灰模自查", "自查", "试渲", "制作步骤"} if v37 else set()
+    hits = [label for pat, label in PROCESS_WORDS if label not in allowed and re.search(pat, t)]
     if hits:
         warn(f"主文件写了给制作模型的检查或制作步骤（{'、'.join(hits)}）：3.2 起只写要生成的内容和专业术语，这些删掉")
     # 少量内容提醒
@@ -2155,6 +2157,17 @@ def check_v32(t, tp_text, folder, cat, T, segs):
                 warn(f"本类目的专业术语只写进了 {len(hit)} 个（可用的有：{'、'.join([x for x in terms if x not in t][:12])}）")
     if adv_version(tp_text) >= (3, 5):
         _check_v35(t, tp_text, act, segs)
+    if v37:
+        if "制作顺序" not in eff:
+            warn("“关键效果和做法”第一段没写“制作顺序：”（摆大块 → 一块块建 → 每块渲小图对照改对 → 整片渲染，见 references/brief-v32.md 第六节）")
+        if "难点做法" not in eff:
+            warn("“关键效果和做法”没写“难点做法：”（3–5 样最容易做坏的东西怎么建）")
+        m = re.search(r"空间关系[：:]\s*\n((?:\s*[-·•].+\n?)+)", scene)
+        n = len(re.findall(r"^\s*[-·•]", m.group(1), re.M)) if m else 0
+        if n < 8:
+            warn(f"“场景和主体”的“空间关系：”只有 {n} 条，一般写 8–15 条（谁和谁、什么关系、多远），分行列出")
+        if cat.startswith("角色动画") and "角色搭建" not in scene:
+            warn("角色片没写“角色搭建：”（每个部位的形状、尺寸和接法，见 references/character-animation.md 第二点五节）")
     if adv_version(tp_text) >= (3, 6) and "--stylized-ok" not in META:
         city = cat.startswith("场景动画/城市街景") or (cat.startswith("场景动画") and "赛博朋克" in t)
         shape, render = _tag(tp_text, "视觉造型"), _tag(tp_text, "渲染风格")
@@ -2171,6 +2184,8 @@ def check_v32(t, tp_text, folder, cat, T, segs):
             if k not in t:
                 warn(f"角色动画没写“{k}：”（见 references/character-animation.md）")
     cap = 7500 if cat.startswith("角色动画") or (adv_version(tp_text) >= (3, 4) and cat.startswith("场景动画/城市街景")) else 6500
+    if v37:
+        cap = 6500 if cat.startswith("角色动画") or cat.startswith("场景动画/城市街景") else 6000
     if len(t) > cap:
         warn(f"主文件约 {len(t)} 字，偏长，一般控制在 {cap:,} 字以内")
 
