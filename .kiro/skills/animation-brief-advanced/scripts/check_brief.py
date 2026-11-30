@@ -2136,7 +2136,7 @@ def check_v32(t, tp_text, folder, cat, T, segs):
         for k in ("角色设定", "识别特征", "表演节拍"):
             if k not in t:
                 warn(f"角色动画没写“{k}：”（见 references/character-animation.md）")
-    cap = 7500 if cat.startswith("角色动画") else 6500
+    cap = 7500 if cat.startswith("角色动画") or (adv_version(tp_text) >= (3, 4) and cat.startswith("场景动画/城市街景")) else 6500
     if len(t) > cap:
         warn(f"主文件约 {len(t)} 字，偏长，一般控制在 {cap:,} 字以内")
 
