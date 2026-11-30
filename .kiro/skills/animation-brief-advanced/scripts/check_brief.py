@@ -1608,8 +1608,11 @@ def check_adv(t, tp_text, T, segs, folder):
     if re.search(r"(?<!像小)瀑布", re.sub(r"像[^。，]{0,4}瀑布", "", t)) and not (re.search(r"水舌|唇|翻出", t) and re.search(r"白沫|泡沫|水沫", t)):
         warn("写了瀑布，但没分段写清崖口的水舌、往下碎开的白水和落点的白沫（见 references/anti-primitive.md 第五节）")
     n_chars = len(t)
-    if n_chars > (6500 if adv_version(tp_text) >= (2, 7) else 7000):
-        warn(f"主文件约 {n_chars} 字，偏长，进阶版一般控制在 6,500 字以内")
+    _mc = re.search(r"\*\*主类目\*\*[：:]\s*(\S+)", tp_text or "")
+    char31 = adv_version(tp_text) >= (3, 1) and _mc and _mc.group(1).startswith("角色动画")
+    cap = 7500 if char31 else 6500 if adv_version(tp_text) >= (2, 7) else 7000
+    if n_chars > cap:
+        warn(f"主文件约 {n_chars} 字，偏长，{'角色动画（3.1 起）' if char31 else '进阶版'}一般控制在 {cap:,} 字以内")
 
     # 视觉基调
     tones = load_tones(folder)
