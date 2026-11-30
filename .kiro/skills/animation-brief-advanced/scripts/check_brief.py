@@ -881,6 +881,13 @@ def _check_stylized(t, tp_text, folder):
         for pat, label in STYLE_REQ[k]:
             if not re.search(pat, t):
                 err(f"风格化（2.1）：{k}没写{label}（见 references/stylized.md）")
+    cat = re.search(r"\*\*主类目\*\*[：:]\s*(\S+)", tp_text or "")
+    if adv_version(tp_text) >= (2, 9) and cat and cat.group(1).startswith("角色动画/动物") and "卡通" in tags:
+        m = re.search(r"识别特征[：:]([^\n]+)", t)
+        if not m or len([x for x in re.split(r"[；;]", m.group(1)) if x.strip()]) < 5:
+            err("风格化（2.9）：卡通动物要写一句“识别特征：”，至少 5 处，用“；”隔开，每处写形状、位置和大小（见 references/stylized.md 第二节）")
+        if not re.search(r"色块[^。]{0,40}(?:照片|参考)|(?:照片|参考)[^。]{0,40}色块", t):
+            err("风格化（2.9）：灰模自查要加一张只有色块的正面和侧面图，和这个物种的照片比色块位置")
     if re.search(r"照片贴图|毛孔|返潮|青苔", _neg_free(t)):
         warn("风格化（2.1）：正文正面写了照片贴图、毛孔或写实风化，风格化片子一般不叠写实细节")
     rp = os.path.join(folder, "rubric.json")
