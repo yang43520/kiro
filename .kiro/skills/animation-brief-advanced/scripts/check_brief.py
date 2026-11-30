@@ -2128,6 +2128,10 @@ def check_v32(t, tp_text, folder, cat, T, segs):
             hit = [x for x in terms if x in t]
             if len(hit) < 5:
                 warn(f"本类目的专业术语只写进了 {len(hit)} 个（可用的有：{'、'.join([x for x in terms if x not in t][:12])}）")
+    if adv_version(tp_text) >= (3, 3) and len(re.findall(r"高楼|楼栋|楼群|住宅楼|写字楼|大楼|楼面|超高层|塔楼|公寓楼|商住楼", scene)) >= 3:
+        form = set(re.findall(r"层高|窗洞|退台|裙楼|楼顶|女儿墙|楼板|竖框|设备层|避难层|首层|楼型|电梯机房", scene))
+        if len(form) < 4:
+            warn(f"写到了楼，但写楼本身的形的词只有 {len(form)} 个（层高、窗洞、退台、裙楼、楼顶、楼板、竖框、设备层、首层、楼型……），楼容易做成盒子，见 references/buildings.md")
     if cat.startswith("角色动画"):
         for k in ("角色设定", "识别特征", "表演节拍"):
             if k not in t:
