@@ -2383,6 +2383,36 @@ def _check_v311(t, tp_text, cat, scene, act, eff, light):
             err("几百上千个的小东西放在了几百米外，没写一个在画面里多大（例如“每盏灯在画面里约两三个像素的亮点”）；小于两个像素会糊成一团、亮的会闪，拉近、换焦距或当成整体的光写")
     ERR[e0:] = [f"3.11 看点与固有色：{x}" for x in ERR[e0:]]
 
+
+def _block_text(scene, name):
+    m = re.search(name + r"[^：:\n]{0,30}[：:]\s*\n((?:\s*[-·•].+\n?)+)", scene)
+    return m.group(1) if m else ""
+
+
+def _check_v312(t, tp_text, cat, scene, act, eff, light):
+    """进阶版 3.12：近景动物的姿势和朝向、画面里的太阳不出光晕、叶子是扁带、群体有疏密、写到的远景看得见（quality-v38.md 第十三节）。"""
+    if cat.startswith("图形动画"):
+        return
+    e0 = len(ERR)
+    animal = _block_text(scene, "近景动物搭建")
+    if animal and not re.search(r"姿势|朝向|侧身|面朝|头朝", animal):
+        err("“近景动物搭建：”没写姿势和朝向（侧身还是正对、头朝哪边、和镜头视线成多少度、哪几条边朝着主光），轮廓容易认不出")
+    if re.search(r"太阳在画面|就在画面里|在画面里的?(?:太阳|月亮)|(?:太阳|月亮)[^。]{0,12}画面(?:左|右|中|上|下)(?![^。，]{0,3}后)", t):
+        if not re.search(r"光晕", t):
+            err("太阳或强光源在画面里，但没写不出镜头光晕、星芒和大片泛光（只是一个小亮圆加一小圈亮，挡在前面的东西只勾细亮边）")
+    plant = _block_text(scene, "前景植物搭建")
+    leaf = [x for x in plant.split("\n") if re.search(r"^\s*[-·•]\s*(?:叶|草叶|叶片)", x)]
+    if leaf and not any(re.search(r"扁|薄带|薄片|宽窄|扭", x) for x in leaf):
+        err("“前景植物搭建：”的叶子没写成扁平的薄带（宽窄从根到尖怎么变、多厚、怎么扭转和卷），容易做成粗细一样的细管")
+    if re.search(r"鸟群|鱼群|虫群|蜂群|鸽群", scene) and re.search(r"[一二两三四五六七八九十百千万]+只|\d[\d,]*\s*只", scene):
+        if not re.search(r"中心[^。]{0,12}(?:密|黑)|最密|往外[^。]{0,8}稀|越往外|疏密|外沿", scene):
+            err("写了鸟群或鱼群，但没写疏密怎么分布（中心多密、往外怎么变稀、外沿多清楚），容易做成均匀撒开的一层点")
+    if re.search(r"^远景[：:]", scene, re.M):
+        rel = _block_text(scene, "空间关系")
+        if not re.search(r"地平线|远景|远山|天际线|对岸|山脊", rel):
+            err("写了远景，但“空间关系：”里没写它在画面哪一块、前面有没有东西挡着（前景别把地平线挡完）")
+    ERR[e0:] = [f"3.12 姿势光晕疏密：{x}" for x in ERR[e0:]]
+
 def check_v32(t, tp_text, folder, cat, T, segs):
     """进阶版 3.2：主文件只写要生成的内容（画面、动作、镜头、光、色、材质）和相关的专业术语，
     不写给制作模型的检查和制作步骤。检查只管格式和硬规则，内容只给少量提醒。"""
@@ -2472,6 +2502,8 @@ def check_v32(t, tp_text, folder, cat, T, segs):
             _check_v310(t, tp_text, cat, scene, act, eff, light)
         if adv_version(tp_text) >= (3, 11):
             _check_v311(t, tp_text, cat, scene, act, eff, light)
+        if adv_version(tp_text) >= (3, 12):
+            _check_v312(t, tp_text, cat, scene, act, eff, light)
     elif len(t) > cap:
         warn(f"主文件约 {len(t)} 字，偏长，一般控制在 {cap:,} 字以内")
 
