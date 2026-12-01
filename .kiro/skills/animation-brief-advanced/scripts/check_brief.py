@@ -2290,6 +2290,48 @@ def _check_v39(t, tp_text, cat, scene, act, eff, light):
         err("“底线和限制”要写一句“主文件没写到的构件（拉杆、拉索、支架、管线……）别自己加，要加也得贴着构件表面走、不穿过别的东西”")
     ERR[e0:] = [f"3.9 清透与构件：{x}" for x in ERR[e0:]]
 
+
+PLANTS_NEAR = r"芦苇|花枝|樱花枝|竹|草丛|蕨|麦|稻|灌木|花丛|枝条|树枝|苔|野菊|芦花|杏花"
+
+
+def _block_rows(scene, name):
+    m = re.search(name + r"[^：:\n]{0,30}[：:]\s*\n((?:\s*[-·•].+\n?)+)", scene)
+    return re.findall(r"^\s*[-·•].*\d", m.group(1), re.M) if m else []
+
+
+def _near(text, words, limit):
+    for sent in re.split(r"[。；\n]", text):
+        if re.search(words, _fauna_text(sent)):
+            for d in re.findall(r"离镜头[^。；]{0,6}?(?:最近)?约?\s*(\d+(?:\.\d+)?)\s*米", sent):
+                if float(d) <= limit:
+                    return True
+    return False
+
+
+def _check_v310(t, tp_text, cat, scene, act, eff, light):
+    """进阶版 3.10：近景动物和前景植物的搭建表、逆光写清迎着镜头的一面、天空分层、远处群体按画面算大小（references/quality-v38.md 第十一节）。"""
+    e0 = len(ERR)
+    photoreal = _is_photoreal(t, tp_text)
+    if photoreal and cat.startswith(("场景动画", "现象动画")):
+        if _near(scene + act, FAUNA_WIDE, 10) and len(_block_rows(scene, "近景动物搭建")) < 6:
+            err("离镜头 10 米以内有动物，要写一段“近景动物搭建：”，分行写 6–12 个部位，每行写形状、尺寸和接法，再写这个物种一眼认得出的轮廓和在这条片子的光里是什么颜色")
+        if _near(scene + act, PLANTS_NEAR, 5) and len(_block_rows(scene, "前景植物搭建")) < 5:
+            err("离镜头 5 米以内有植物框住画面，要写一段“前景植物搭建：”，分行写秆或枝、叶、花或穗的结构和尺寸，丛的长法、几种变体、每平方米多少株、按真实物种和季节的颜色")
+        for sent in re.split(r"[。\n]", scene):
+            if re.search(r"群", sent):
+                for d in re.findall(r"离镜头\s*(?:约\s*)?(\d+)(?:\s*–\s*(\d+))?\s*米", sent):
+                    far = int(d[1] or d[0])
+                    if far > 300:
+                        err(f"群体离镜头约 {far} 米，按焦距算一只在画面里可能不到两个像素，会糊成一团烟；拉近到两三百米以内、缩小群的范围，或换长焦，并写清一只在画面里多大")
+                        break
+    if photoreal and re.search(r"逆光|逆着照", light.split("。")[0] + light[:400]):
+        if not re.search(r"迎着镜头|朝着镜头|朝镜头|背光的?(?:一面|一侧|面)|背光面|背着太阳", light):
+            err("主光是逆光，但没写迎着镜头（背光）的一面靠什么照亮、是什么颜色、多暗，制作时容易被照成顺光")
+    route = _route(act)
+    if photoreal and re.search(r"天空|天色|晚霞|太阳在画面", route) and not re.search(r"天顶|渐变|分层|分段|一路往上|往上[^。]{0,10}(?:变|转|褪)", light):
+        err("起幅或落幅里有一大块天空，但没写天空从地平线（或太阳周围）到天顶怎么分层变色，容易整片一个颜色")
+    ERR[e0:] = [f"3.10 近景与光：{x}" for x in ERR[e0:]]
+
 def check_v32(t, tp_text, folder, cat, T, segs):
     """进阶版 3.2：主文件只写要生成的内容（画面、动作、镜头、光、色、材质）和相关的专业术语，
     不写给制作模型的检查和制作步骤。检查只管格式和硬规则，内容只给少量提醒。"""
@@ -2375,6 +2417,8 @@ def check_v32(t, tp_text, folder, cat, T, segs):
         _check_v38(t, tp_text, folder, cat, scene, act, eff, light)
         if adv_version(tp_text) >= (3, 9):
             _check_v39(t, tp_text, cat, scene, act, eff, light)
+        if adv_version(tp_text) >= (3, 10):
+            _check_v310(t, tp_text, cat, scene, act, eff, light)
     elif len(t) > cap:
         warn(f"主文件约 {len(t)} 字，偏长，一般控制在 {cap:,} 字以内")
 
