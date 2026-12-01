@@ -19,6 +19,7 @@
 3.2 起只查格式、硬规则和少量提醒；3.8 起再按 references/quality-v38.md 用 ERROR 查画面质量（防穿模、起形、背景质感、
 风格七件事、动态和看点、角色和人物专项、场景里的写实动物），不再查篇幅。给了 --cat 就按 3.0 以后的格式查。
 3.15 起再查卡通动物和有脸的幻想生物的正面和侧面轮廓、口鼻、眼窝、嘴、爪子、毛领、配饰、姿势和天鹅绒；3.14 及以前的角色任务用 --ver 3.14。
+3.16 起再查卡通动物的头的剖面、身子的侧面、放样、过渡圆角、眼窝不用布尔、嘴的长度，以及所有类目的“瑕疵：”；3.15 及以前的任务用 --ver 3.15。
 
 用法：python3 check_brief.py <任务文件夹>/<标题>.md --cat 一级/二级/三级 [其他标签] [--ver 3.0]
       python3 check_brief.py <任务文件夹>/<标题>.md [--taxonomy 路径]
@@ -2482,6 +2483,53 @@ def _check_v315(t, tp_text, cat, scene, act, eff, light):
     ERR[e0:] = [f"3.15 卡通动物：{x}" for x in ERR[e0:]]
 
 
+FLAW_WORDS = r"划痕|刮痕|锈|掉漆|剥落|磨亮|磨损|磨圆|流痕|污渍|水渍|裂缝|裂纹|缺角|缺口|凹痕|补丁|补过|褪色|指纹|灰尘|泥点|霉斑|水碱|焊口|烧痕|胶带"
+
+
+def _check_v316(t, tp_text, cat, scene, act, eff, light):
+    """进阶版 3.16：卡通动物的头和身子按剖面表放样、交接写过渡圆角、眼窝不用布尔、嘴写长度（quality-v38.md 第十六节）；
+    所有类目写“瑕疵：”（第十七节）。"""
+    e0 = len(ERR)
+    if (cat.startswith("角色动画/动物") or cat.startswith("角色动画/幻想生物")) and _tag(tp_text, "视觉造型") != "写实":
+        build = _block_text(scene, "角色搭建")
+        rows = [x.strip() for x in build.split("\n") if x.strip()]
+        def row(pat):
+            return [x for x in rows if re.match(r"[-·•]\s*(?:" + pat + ")", x)]
+        if row(r"口鼻|吻部|吻|喙|鼻子"):
+            sec = row(r"头的剖面")
+            if not sec or len(re.findall(r"宽约?\s*[\d.]+", sec[0])) < 6:
+                err("有口鼻或喙，但搭建表里没有一行“头的剖面：”写至少 6 处（从鼻尖往后量，每处的宽、顶面和底面比鼻尖高多少），头容易拼成几块、口鼻像插上去的楔子")
+        if any(re.search(r"腿|后脚", x[:8]) for x in rows):
+            side = row(r"身子的侧面")
+            if not side or not (re.search(r"背线", side[0]) and re.search(r"下沿|离地", side[0])):
+                err("有腿，但搭建表里没有一行“身子的侧面：”（从胸前往后至少 5 处的背线和下沿离地多高，身长和肩高、腿露出多少的比例），容易做成腿长身短")
+        if not re.search(r"放样|曲线转网格", t):
+            err("没写头和身子按剖面放样成一整块（路径曲线加每处的截面，几何节点的曲线转网格或放样），几块融合容易留下台阶")
+        if not re.search(r"过渡[^。]{0,20}半径|半径[^。]{0,20}过渡", t):
+            err("没写部件交接处的过渡圆角半径（头和脖子、腿和身子、尾巴和臀……约 1–2 厘米，看不到接缝和台阶）")
+        for x in row(r"眼睛|眼珠|眼"):
+            if re.search(r"布尔", _neg_free(x)):
+                err("眼窝正面写了布尔修改器，会挖出硬边的深坑；改成形态键或置换往里推几毫米、边缘平滑过渡")
+            break
+        if re.search(r"布尔修改器挖出[^。]{0,6}眼窝|眼窝[^。]{0,10}布尔修改器", _neg_free(t)):
+            err("建模做法里眼窝用布尔修改器挖，会挖出硬边的深坑；改成形态键或置换往里推")
+        for x in row(r"嘴"):
+            if not (re.search(r"嘴角", x) and re.search(r"每边[^。；]{0,8}[\d.]+\s*厘米|长约\s*[\d.]+\s*厘米", x)):
+                err("嘴没写每边多长、在剖面哪一处是嘴角，容易画成一道从鼻子划到眼睛下面的黑缝")
+    if not cat.startswith("图形动画"):
+        m = re.search(r"瑕疵[：:]([^\n]+)", eff)
+        need = 2 if cat.startswith("产品动画") else 3
+        if not m:
+            err("“关键效果和做法”的质感那一条里没写一句“瑕疵：”（至少 3 种现实里有的瑕疵：划痕、锈迹、掉漆、磨亮、流痕……，各写在哪、多大，按真实成因分布）")
+        else:
+            kinds = set(re.findall(FLAW_WORDS, m.group(1)))
+            if len(kinds) < need:
+                err(f"“瑕疵：”只写了 {len(kinds)} 种，至少要 {need} 种（划痕、锈迹、掉漆、磨亮、流痕、污渍、裂缝、缺角……）")
+            if not re.search(r"边|角|下面|下沿|接缝|低处|高处|常被|根部|底部|顶|螺钉|焊口|把手|离地", m.group(1)):
+                err("“瑕疵：”没写瑕疵长在哪（边角、接缝、螺钉周围、窗台下面、离地近的地方……），按真实成因分布")
+    ERR[e0:] = [f"3.16 剖面与瑕疵：{x}" for x in ERR[e0:]]
+
+
 def check_v32(t, tp_text, folder, cat, T, segs):
     """进阶版 3.2：主文件只写要生成的内容（画面、动作、镜头、光、色、材质）和相关的专业术语，
     不写给制作模型的检查和制作步骤。检查只管格式和硬规则，内容只给少量提醒。"""
@@ -2577,6 +2625,8 @@ def check_v32(t, tp_text, folder, cat, T, segs):
             _check_v313(t, tp_text, cat, scene, act, eff, light)
         if adv_version(tp_text) >= (3, 15):
             _check_v315(t, tp_text, cat, scene, act, eff, light)
+        if adv_version(tp_text) >= (3, 16):
+            _check_v316(t, tp_text, cat, scene, act, eff, light)
     elif len(t) > cap:
         warn(f"主文件约 {len(t)} 字，偏长，一般控制在 {cap:,} 字以内")
 
