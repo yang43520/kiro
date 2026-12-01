@@ -16,6 +16,8 @@
 
 进阶版 3.0 起只有主文件：类目和标签用命令行给（--cat、--style、--render、--rhythm、--timing、--bg、--mat、--cut），
 规范版本跟 SKILL.md 走，--ver 可以指定。3.1 起合并人物和机器人的类目、底线和基调，类目是角色动画时再查角色部分。
+3.2 起只查格式、硬规则和少量提醒；3.8 起再按 references/quality-v38.md 用 ERROR 查画面质量（防穿模、起形、背景质感、
+风格七件事、动态和看点、角色和人物专项、场景里的写实动物），不再查篇幅。给了 --cat 就按 3.0 以后的格式查。
 
 用法：python3 check_brief.py <任务文件夹>/<标题>.md --cat 一级/二级/三级 [其他标签] [--ver 3.0]
       python3 check_brief.py <任务文件夹>/<标题>.md [--taxonomy 路径]
@@ -593,11 +595,11 @@ def _check_organisms(t, tp_text):
 PRIMS = r"立方体|正方体|长方体|圆柱体?|球体|UV 球|圆球|圆锥体?|圆环|三棱柱|胶囊体"
 
 
-def _check_primitive(t, tp_text):
-    """进阶版 1.4：要有灰模自查；正文不能正面写用基本几何体来做东西。1.3 及以下不查。"""
+def _check_primitive(t, tp_text, v38=False):
+    """进阶版 1.4：要有灰模自查；正文不能正面写用基本几何体来做东西。1.3 及以下不查。3.8 起不查灰模自查（主文件不写检查步骤）。"""
     if adv_version(tp_text) < (1, 4):
         return
-    if not re.search(r"灰模|白模", t):
+    if not v38 and not re.search(r"灰模|白模", t):
         err("缺少灰模自查（例如“开工前先渲两张灰模，一张侧面剪影、一张四分之三角度，看比例和有没有几何体拼出来的地方”）")
     cat = re.search(r"\*\*主类目\*\*[：:]\s*(\S+)", tp_text or "")
     if cat and cat.group(1).startswith("图形动画/几何图形"):
@@ -724,13 +726,13 @@ WEATHER = r"返潮|泥溅|流痕|水痕|青苔|地衣|锈痕|锈迹|磨亮|磨�
 FAUNA = ANIMALS + r"|鸭|鳐|鹰|熊|狐|狼|蟹|蛇|蜥|巨兽|鹤|鹭|蜂"
 
 
-def _check_surface(t, tp_text):
+def _check_surface(t, tp_text, v38=False):
     """进阶版 1.6：材质细节。写实任务里的树、建筑和动物，表面要写到能落地（见 references/surface-detail.md）。"""
     if adv_version(tp_text) < (1, 6) or not _is_photoreal(t, tp_text):
         return
     cat = re.search(r"\*\*主类目\*\*[：:]\s*(\S+)", tp_text or "")
     cat = cat.group(1) if cat else ""
-    if not cat.startswith("场景动画") or "玩具" in cat:
+    if not (cat.startswith("场景动画") or (v38 and cat.startswith("现象动画"))) or "玩具" in cat:
         return
     scene = section(t, "## 场景和主体", "## 动作和镜头")
     sents = re.split(r"[。\n]", t)
@@ -752,12 +754,12 @@ def _check_surface(t, tp_text):
 FAUNA_WIDE = r"鳄|鸟|鸽|鸦|鸭|鹅|鹰|雀|燕|鹤|鹭|鸥|鱼|鲑|鳐|鲸|蟹|虾|蚁|蝶|蛾|蜂|蜓|甲虫|蜗牛|蛙|蛇|蜥|龟|狐|狼|鹿|熊|猫|狗|猴|鼠|巨兽"
 
 
-def _check_animals(t, tp_text, folder):
+def _check_animals(t, tp_text, folder, v38=False):
     """进阶版 1.7：写实场景里动物是主要元素时，按 references/animals.md 写到结构、表皮、动作数值和接触。"""
     if adv_version(tp_text) < (1, 7) or not _is_photoreal(t, tp_text):
         return
     cat = re.search(r"\*\*主类目\*\*[：:]\s*(\S+)", tp_text or "")
-    if not cat or not cat.group(1).startswith("场景动画"):
+    if not cat or not (cat.group(1).startswith("场景动画") or (v38 and cat.group(1).startswith("现象动画"))):
         return
     scene = _fauna_text(section(t, "## 场景和主体", "## 动作和镜头"))
     if len(re.findall(FAUNA_WIDE, scene)) < 3:
@@ -847,19 +849,19 @@ def _check_vehicles(t, tp_text, folder):
             pass
 
 
-def _check_lighting(t, tp_text, folder):
+def _check_lighting(t, tp_text, folder, v38=False):
     """进阶版 2.0：光影写到有物理依据（见 references/lighting.md）。"""
     if adv_version(tp_text) < (2, 0):
         return
     light = section(t, "## 灯光和画面", "## 底线和限制")
     intro = t.split("## 场景和主体")[0]
     if _stylized(t, tp_text):
-        if not re.search(r"灰度|去色|剪影", light):
+        if not v38 and not re.search(r"灰度|去色|剪影", light):
             err("风格化（2.1）：海报帧自查没写灰度或剪影检查（见 references/stylized.md 第一节）")
         if not re.search(r"跳出来|分出来|分开|分离|勾出", light):
             err("光影（2.0）：没写主体靠什么从背景里跳出来（亮暗、冷暖、轮廓、焦外里至少两种）")
         return
-    if not re.search(r"曝光值|EV\s*\d|\d[\d,]*\s*(?:勒克斯|lx|流明)|像[^。]{0,12}(?:阴天|晴天|正午|傍晚|黄昏|夜里|月夜|室内)[^。]{0,8}那么亮", light):
+    if not re.search(r"曝光值|EV\s*\d|\d[\d,]*\s*(?:勒克斯|lx|流明)|像[^。]{0,12}(?:阴天|晴天|正午|傍晚|黄昏|夜里|月夜|室内|清晨|日出|日落|蓝调)[^。]{0,12}那么亮", light):
         err("光影（2.0）：“灯光和画面”没写整体亮度（曝光值，或照度、流明，或“像阴天正午那么亮”，见 references/lighting.md 第一节）")
     if not re.search(r"张角|角度约|见方|光源[^。]{0,12}(?:\d|很?[大小])|\d+(?:\.\d+)?\s*米[^。]{0,4}(?:宽|长|外|远)|整片[^。]{0,8}(?:天|柔光)|整个天空|大柔光|火苗[^。]{0,8}[大小]|指头大", light):
         err("光影（2.0）：没写影子软硬的依据（光源多大、离多远，或太阳的张角，见 references/lighting.md 第二节）")
@@ -877,7 +879,7 @@ def _check_lighting(t, tp_text, folder):
             err("光影（2.0）：夜景至少写两种色温的实用光，并写清各自照亮哪里（见 references/lighting.md 第四节）")
     if not re.search(r"曝光以[^。]{0,30}为准|中灰", light):
         err("光影（2.0）：没写曝光基准（“曝光以受光的××为准”或用 18% 中灰卡，见 references/lighting.md 第六节）")
-    if not re.search(r"伪色|False Color|去色|灰度", light):
+    if not v38 and not re.search(r"伪色|False Color|去色|灰度", light):
         err("光影（2.0）：海报帧自查没写用伪色和灰度检查（见 references/lighting.md 第六节）")
     if not re.search(r"跳出来|分出来|分开|分离|勾出", light):
         err("光影（2.0）：没写主体靠什么从背景里跳出来（亮暗、冷暖、轮廓、焦外里至少两种，见 references/lighting.md 第五节）")
@@ -990,7 +992,7 @@ def _char_kind(cat):
     return "角色"
 
 
-def _check_character(t, tp_text, folder):
+def _check_character(t, tp_text, folder, v38=False):
     """进阶版 3.1：人物和机器人 skill 并进来以后，角色动画的四类主体（人物、卡通动物和萌宠、幻想生物、仿生机器人）
     都按 references/character-animation.md 查：角色设定、识别特征、表演节拍、眼头身的先后和眨眼、情绪改变节奏、
     IK/FK 和锁脚锁手、镜头路线里交代脸；人物和机器人再按 references/character/ 和 references/robot/ 查专项。"""
@@ -1036,7 +1038,12 @@ def _check_character(t, tp_text, folder):
     m = re.search(r"识别特征[：:]([^\n]+)", t)
     if not m or len([x for x in re.split(r"[；;]", m.group(1)) if x.strip()]) < 5:
         err("要写一句“识别特征：”，至少 5 处，用“；”隔开，每处写形状、位置和大小（一眼认出是谁、是什么物种）")
-    if kind == "动物" and not re.search(r"色块[^。]{0,40}(?:照片|参考)|(?:照片|参考)[^。]{0,40}色块", t):
+    if kind == "动物" and v38 and look != "写实":
+        if not re.search(r"遮罩", t):
+            err("卡通动物的色块要写清从哪到哪，用平滑的遮罩（UV 遮罩贴图或几何节点算出的遮罩）做，分界留柔边，别用低面数顶点颜色（见 references/character-animation.md 第二点五节）")
+        if re.search(r"曲线毛发|毛发粒子", _neg_free(re.sub(r"胡须[^。]{0,30}", "", t))):
+            warn("3D 卡通动物身体不用毛发（天鹅绒着色加一点法线噪波），曲线毛发只用在胡须和少量翘毛上")
+    if kind == "动物" and not v38 and not re.search(r"色块[^。]{0,40}(?:照片|参考)|(?:照片|参考)[^。]{0,40}色块", t):
         err("灰模自查要加一张只有色块的正面和侧面图，和这个物种的照片比色块位置")
 
     m = re.search(r"表演节拍[：:]([^\n]+)", act)
@@ -1060,7 +1067,7 @@ def _check_character(t, tp_text, folder):
         if not re.search(rf"(?:{CHAR_EYEW})[^。]{{0,6}}先[^。]{{0,40}}头[^。]{{0,40}}(?:身|肩|躯干|胸|腰|髋|背)", t):
             err("没写眼、头、身的先后（视线先到，头跟上，身体最后转）")
         blink_ok = kind != "机器人" or (face and face.group(0) == "仿生脸")
-        if blink_ok and not re.search(r"眨眼[^。]{0,24}(?:\d+(?:\.\d+)?\s*秒|第\s*[\d.]+\s*秒)|(?:第\s*[\d.]+\s*秒|\d+(?:\.\d+)?\s*秒)[^。]{0,24}眨眼", t):
+        if blink_ok and not re.search(r"眨[^。]{0,3}眼[^。]{0,24}(?:\d+(?:\.\d+)?\s*秒|第\s*[\d.]+\s*秒)|(?:第\s*[\d.]+\s*秒|\d+(?:\.\d+)?\s*秒)[^。]{0,24}眨[^。]{0,3}眼", t):
             err("没写眨眼的时机（第几秒眨、隔几秒一次，眨眼跟着转头或想法变化）")
     if not re.search(CHAR_EMO, act):
         err("“动作和镜头”没写角色的情绪（开心、疲惫、紧张、好奇……）")
@@ -1079,12 +1086,12 @@ def _check_character(t, tp_text, folder):
     ERR[e0:] = [f"角色（3.1）：{x}" for x in ERR[e0:]]
     WARN[w0:] = [f"角色（3.1）：{x}" for x in WARN[w0:]]
     if kind == "人物":
-        _check_human(t, tp_text, cat, scene, act, eff, pos)
+        _check_human(t, tp_text, cat, scene, act, eff, pos, v38)
     elif kind == "机器人":
         _check_robot(t, cat, card, scene, act, eff, pos)
 
 
-def _check_human(t, tp_text, cat, scene, act, eff, pos):
+def _check_human(t, tp_text, cat, scene, act, eff, pos, v38=False):
     """人物：原人物 skill 的检查（references/character/）。路线按类目定。"""
     e0, w0 = len(ERR), len(WARN)
     route = "写实" if "写实人物" in cat else "风格化"
@@ -1097,7 +1104,7 @@ def _check_human(t, tp_text, cat, scene, act, eff, pos):
         err("没写头身比（例如“约 7 个头”，见 references/character/anatomy-proportions.md）")
     if not re.search(r"(?:身高|高约|个子)[^。]{0,8}\d+\s*(?:厘米|米)", scene):
         err("没写身高（带单位）")
-    if not re.search(r"灰模[^。]{0,40}(?:比例格|头高|侧面|正面)", t):
+    if not v38 and not re.search(r"灰模[^。]{0,40}(?:比例格|头高|侧面|正面)", t):
         err("灰模自查要包括人物比例（正面、侧面加比例格）")
     if len(set(re.findall(CHAR_EYE, t))) < 3:
         err("眼睛写得不够：角膜、虹膜、眼睑厚度、泪线、泪阜、睫毛里至少写三样")
@@ -2075,7 +2082,7 @@ def _meta_v30(t, folder):
 
 
 PROCESS_WORDS = [
-    (r"灰模|白模", "灰模自查"), (r"自查", "自查"), (r"试渲|先渲[^。]{0,8}(?:小图|一张|几帧)|低分辨率渲|一半分辨率", "试渲"),
+    (r"灰模|白模", "灰模自查"), (r"自查", "自查"), (r"试渲|低分辨率渲|一半分辨率", "试渲"), (r"渲[^。]{0,4}(?:一张|两张)?[^。]{0,4}小图", "渲小图对照"),
     (r"伪色|False Color", "伪色检查"), (r"去色看|切去色|灰度检查|看灰度", "去色检查"), (r"矢量示波器|示波器", "矢量示波器"),
     (r"构图参考线|安全框", "构图参考线和安全框"), (r"逐帧", "逐帧检查"), (r"线框和 ?X 射线|X 射线视图", "线框和 X 射线检查"),
     (r"制作预算|每帧渲染约", "制作预算"), (r"开工前|开工以后|正式渲染前|渲完", "制作步骤"),
@@ -2103,10 +2110,139 @@ def _check_v35(t, tp_text, act, segs):
     miss = [n for n, ks in layers.items() if not any(k in got for k in ks)]
     if miss:
         err(f"动态缺少{'、'.join(miss)}层（主动作、次级、环境响应、氛围四层都要有，见 references/richness-dynamics.md）")
+    say = err if adv_version(tp_text) >= (3, 8) else warn
     if len(got) < 10:
-        warn(f"动态形式大约只有 {len(got)} 类（{''.join(sorted(got))}），验收要求至少 10 类")
+        say(f"动态形式大约只有 {len(got)} 类（{''.join(sorted(got))}），验收要求至少 10 类")
     if not re.search(r"看点", act):
-        warn("“动作和镜头”没写看点（镜头慢下来、离主体约 2 米、停留 1 秒以上让细节看得清的 2–3 处）")
+        say("“动作和镜头”没写看点（镜头慢下来、离主体约 2 米、停留 1 秒以上让细节看得清的 2–3 处）")
+
+
+CLIP_WORDS = (r"碰撞|边距|厚度|实体化|反向动力学|IK|地板约束|缩裹约束|子级约束|钉在|钉住|锁住|锁在|最小间距|避让|间距|留约|"
+              r"贴住|贴着|不穿过|不陷|吃水|约束")
+ONE_LAYER = {"两": 2, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6}
+
+
+def _check_v38(t, tp_text, folder, cat, scene, act, eff, light):
+    """进阶版 3.8：画面质量优先，不限字数。主文件里把防穿模、去建模感、动态、人物和动物、背景质感、
+    各风格的氛围、色彩、构图、运镜、光线和粒子写到能落地（见 references/quality-v38.md）。
+    这些都是要生成的画面内容和做法，不是给制作模型的检查步骤，所以按 ERROR 查。"""
+    e0, w0 = len(ERR), len(WARN)
+    pos = _neg_free(t)
+    limit = section(t, "## 底线和限制")
+    photoreal = _is_photoreal(t, tp_text)
+    graphic = cat.startswith("图形动画")
+    # 一、防穿模：每处接触写谁和谁、怎么防、留多远
+    m = re.search(r"接触和防穿模[：:]([^\n]+)", t)
+    items = [x for x in re.split(r"[；;]", m.group(1)) if x.strip()] if m else []
+    if len(items) < 3:
+        err("要写一句“接触和防穿模：”，至少 3 处，用“；”隔开，每处写谁和谁接触、用什么做法防穿（碰撞距离、IK 钉住、地板约束、最小间距……）、留多大的距离")
+    else:
+        bad = [x.strip()[:12] for x in items if not re.search(CLIP_WORDS, x)]
+        if bad:
+            err(f"“接触和防穿模：”里这几处没写做法：{'、'.join(bad)}")
+        if not re.search(r"\d+(?:\.\d+)?\s*(?:毫米|厘米)", m.group(1)):
+            err("“接触和防穿模：”没写安全距离（带毫米或厘米）")
+    for it in re.findall(r"^\d+\.\s*(.+)$", eff, re.M):
+        if it.startswith(("难点做法", "制作顺序")):
+            continue
+        if any(re.search(p, it) for p in HEAVY_SIMS.values()) and not re.search(CLIP_METHOD, it):
+            err(f"关键效果“{it.split('：')[0][:14]}…”用了重模拟，但没写碰撞体的做法（碰撞距离、厚度、步数）")
+    if re.search(r"步态|助跑|爬行|行走|走路|迈步|小跑|奔跑", pos) and not (
+            re.search(r"反向动力学|IK", t) and re.search(r"地板约束|缩裹约束|锁住|锁在|钉住|贴地|不滑", t)):
+        err("有走路、跑或爬的动作，要写反向动力学加地板约束（或缩裹约束），支撑脚锁住不滑")
+    # 二、去建模感
+    if not graphic:
+        if not re.search(r"起形", t):
+            err("没写主体从什么起形（曲线加蒙皮修改器、元球加体素重构、高精度地形网格、Sapling……），见 references/anti-primitive.md")
+        if not re.search(r"大形|三级|中形|小形|凑近了看得到|近看", scene):
+            err("“场景和主体”没写三级细节（大形、部件、小细节）和近看看得到的东西")
+        named = re.findall(r"别是|别做成|别让[^。；]{0,10}(?:是|成)", limit)
+        if "基本几何体" not in limit or len(named) < 2:
+            err("“底线和限制”要写“别用基本几何体拼凑主体”，并点名至少两样最容易做成基本体的东西（“树别是……，石头别是……”）")
+        mp = re.search(rf"(?:用|拿|以|靠)[^。，；]{{0,8}}(?:{PRIMS})[^。；]{{0,12}}?(?:做|当|拼|堆|凑|搭|组成|代替)", pos)
+        if mp:
+            err(f"正文里正面写了用基本几何体做东西：“{mp.group(0)}”，改写成真正的起形方法")
+    # 三、背景质感：写实片子的远景和成片的东西不能靠重复的几何体
+    if photoreal and not graphic:
+        if re.search(r"散布|实例化|阵列|复制", t) and not re.search(r"变体|个体差异|随机|各不相同|都不一样|不重复|高矮|大小不一", t):
+            err("用了散布、实例化或阵列，但没写变体和个体差异（几种不同的模型、随机缩放旋转、高矮粗细不同），成片的东西别一眼看出是复制的")
+        far = re.search(r"远景[：:][^\n]+", scene)
+        if not far:
+            err("“场景和主体”要单独写一段“远景：”，远景也写造型和质感（剪影形状、层次、表面起伏、空气透视），别用一张平面或几块方体凑")
+        elif not re.search(r"置换|侵蚀|起伏|纹|风化|剪影|层|淡|质感|苔|锈|雪|林|岩|雾", far.group(0)):
+            err("“远景：”只写了有什么，没写它的形和质感（剪影、层次、起伏、风化、空气透视）")
+        if not re.search(r"PBR|程序化纹理", t):
+            err("没写材质用 PBR 贴图或程序化纹理")
+        if not re.search(r"\d+\s*K\b[^。]{0,4}贴图|贴图精度", t):
+            err("没写近景贴图精度（例如“近景贴图精度 4K”）")
+    # 四、各风格的氛围、色彩、构图、运镜、光线、粒子
+    harm = [h for h in HARMONY if h in light]
+    if not harm:
+        err(f"“灯光和画面”没写配色方式（{'、'.join(HARMONY)}里选一种，要在视觉基调允许的范围里）")
+    if not re.search(r"约占|[一二三四五六七八九]成|[一二两三四]半", light):
+        err("色彩没写主色、辅色、点缀色各占画面多少")
+    if not re.search(r"亮部", light) or not re.search(r"暗部", light):
+        err("色彩没写主色的亮部和暗部各往哪偏")
+    if len(re.findall(r"第\s*[\d.]+\s*秒", light)) < 3:
+        err("色彩没写色彩脚本（三个“第 N 秒”，至少一种颜色出现、消失或面积变化）")
+    if not re.search(r"最亮", light):
+        err("没写画面里最亮的是什么、会不会爆白，最暗处是什么颜色")
+    ml = re.search(r"光分\s*([两二三四五六2-6])\s*层|([两二三四五六2-6])\s*层光", light)
+    nl = (ONE_LAYER.get(ml.group(1) or ml.group(2)) or int(ml.group(1) or ml.group(2))) if ml else 0
+    if nl < 3:
+        err("光要写到至少 3 层（例如主光、补光、轮廓光或实用光），每层写在哪、什么色温、软硬、照亮什么")
+    if photoreal and len(set(re.findall(r"(\d[\d,]*)\s*K\b", light))) < 2:
+        err("光没写色温（每层光写一个色温，至少两种）")
+    if not re.search(r"软|硬|柔", light):
+        err("光没写软硬")
+    if "光比" not in light:
+        err("光没写光比")
+    if not re.search(r"雾|体积|霾|空气透视|水汽|烟|尘|大气|淡出", light + scene):
+        warn("没写大气和氛围（雾、体积光、空气透视这类，影棚和纯色背景可以没有）")
+    if not re.search(r"Cycles|EEVEE", light) or not re.search(r"AgX|Standard", light):
+        err("渲染那一句没写引擎和色彩管理（Cycles 或 EEVEE，AgX 和观感）")
+    if not re.search(r"景深|焦点", light + act):
+        err("没写景深和焦点")
+    route = _route(act)
+    if route:
+        for pat, label in ((r"毫米", "焦距"), (r"起幅", "起幅"), (r"落幅", "落幅"), (r"每秒", "移动速度"),
+                           (r"缓入|缓出|缓缓|慢慢停住|停住", "起步和停住的缓入缓出"), (r"不折返|只有[^。]{0,10}(?:一种|两种)", "移动种类和不折返")):
+            if not re.search(pat, route):
+                err(f"“镜头路线：”没写{label}")
+        if not re.search(COMPOSITION + r"|三分之一|三分", route):
+            err("“镜头路线：”没写构图（三分法、引导线、框景、负空间……，主体在画面哪一块）")
+        if not re.search(r"占[^。]{0,6}画面|画面[^。]{0,6}(?:高度|宽)[^。]{0,4}的?[一二三四五六七八九]成|宽约占|一半", route):
+            err("“镜头路线：”没写主体在画面里占多大")
+        if not (re.search(HORIZON, route) or _no_horizon_bg(tp_text) or "没有地平线" in route):
+            err("“镜头路线：”没写地平线或主要水平线在画面哪里")
+        if not re.search(r"留空|留着|留出", route):
+            err("“镜头路线：”没写主体前方留空")
+        if not re.search(r"视线|眼睛先落", route):
+            err("“镜头路线：”没写视线先落在哪、再到哪")
+    if re.search(r"粒子", eff):
+        if not re.search(rf"(?:{PARTICLE_NOUN}|每颗|每片|每丝|每滴)[^。；]{{0,30}}{SIZE_UNIT}|{SIZE_UNIT}[^。；]{{0,8}}(?:{PARTICLE_NOUN})", t):
+            err("粒子没写大小（带毫米、厘米）")
+        if "生命周期" not in t:
+            err("粒子没写生命周期")
+        if not re.search(r"近[^。]{0,20}(?:少|稀|大|虚)[^。]{0,40}远[^。]{0,20}(?:密|小|细)", t):
+            err("粒子没按前后分层（近处的少而大、虚焦，远处的密而小）")
+        if not re.search(r"逆光|照透|照亮|被[^。]{0,6}照", t):
+            warn("粒子没写怎么被光照到（多数只在逆光里看得见）")
+    if photoreal:
+        _check_lighting(t, tp_text, folder, v38=True)
+    else:
+        _check_stylized(t, tp_text, folder)
+    # 五、人物、角色和动物
+    if cat.startswith("角色动画"):
+        m = re.search(r"角色搭建[：:]\s*\n((?:\s*[-·•].+\n?)+)", scene)
+        rows = re.findall(r"^\s*[-·•].*\d", m.group(1), re.M) if m else []
+        if len(rows) < 8:
+            err(f"“角色搭建：”要分行写 8–15 个部位，每行写形状、尺寸和接法（现在有数字的只有 {len(rows)} 行），比例全部从这张表来")
+        _check_character(t, tp_text, folder, v38=True)
+    _check_animals(t, tp_text, folder, v38=True)
+    _check_surface(t, tp_text, v38=True)
+    ERR[e0:] = [x if x.startswith(("角色", "人物", "机器人", "动物", "风格化", "光影")) else f"3.8 质量：{x}" for x in ERR[e0:]]
+    WARN[w0:] = [x if x.startswith(("角色", "人物", "机器人", "动物", "风格化", "光影")) else f"3.8 质量：{x}" for x in WARN[w0:]]
 
 
 def check_v32(t, tp_text, folder, cat, T, segs):
@@ -2130,7 +2266,9 @@ def check_v32(t, tp_text, folder, cat, T, segs):
             err(f"画面里出现了人（“{mm.group(0)}”）：只有写实人物、风格化人物两类可以有人")
     # 3.2：不写检查和制作步骤
     v37 = adv_version(tp_text) >= (3, 7)
-    allowed = {"灰模自查", "自查", "试渲", "制作步骤"} if v37 else set()
+    v38 = adv_version(tp_text) >= (3, 8)
+    # 3.7 起只放开“制作顺序”里的渲小图对照（brief-v32.md 第六节），灰模自查、试渲这些照旧不写
+    allowed = {"渲小图对照"} if v37 else set()
     hits = [label for pat, label in PROCESS_WORDS if label not in allowed and re.search(pat, t)]
     if hits:
         warn(f"主文件写了给制作模型的检查或制作步骤（{'、'.join(hits)}）：3.2 起只写要生成的内容和专业术语，这些删掉")
@@ -2139,10 +2277,11 @@ def check_v32(t, tp_text, folder, cat, T, segs):
         warn("“动作和镜头”没有一句“镜头路线：”（镜头从哪到哪、怎么动、多快、用多少毫米）")
     tones = load_tones(folder)
     m = re.search(r"视觉基调[：:]\s*([^。，,\s（(]+)", light)
+    say38 = err if v38 else warn
     if not m:
-        warn("“灯光和画面”没写视觉基调")
+        say38("“灯光和画面”没写视觉基调")
     elif tones and m.group(1) not in tones:
-        warn(f"视觉基调“{m.group(1)}”不在基调表里（可选：{'、'.join(tones)}）")
+        say38(f"视觉基调“{m.group(1)}”不在基调表里（可选：{'、'.join(tones)}）")
     if len(re.findall(r"^\d+\.\s", eff, re.M)) < 3:
         warn("“关键效果和做法”少于 3 条")
     base = os.path.join(HERE, "..", "references", "production-baseline.md")
@@ -2186,7 +2325,9 @@ def check_v32(t, tp_text, folder, cat, T, segs):
     cap = 7500 if cat.startswith("角色动画") or (adv_version(tp_text) >= (3, 4) and cat.startswith("场景动画/城市街景")) else 6500
     if v37:
         cap = 6500 if cat.startswith("角色动画") or cat.startswith("场景动画/城市街景") else 6000
-    if len(t) > cap:
+    if v38:
+        _check_v38(t, tp_text, folder, cat, scene, act, eff, light)
+    elif len(t) > cap:
         warn(f"主文件约 {len(t)} 字，偏长，一般控制在 {cap:,} 字以内")
 
 
@@ -2239,6 +2380,8 @@ def check_v3(path):
         orr = re.search(r"(\d{3,4})×(\d{3,4})", o); ofr = re.search(r"(\d+)\s*帧/秒", o)
         if orr and ofr and ((orr.group(1), orr.group(2)) not in res or ofr.group(1) not in fps):
             warn("分辨率/帧率与 animation-output-spec.md 的默认值不同，需确认是用户要求的")
+    _tp_main = os.path.join(os.path.dirname(path), f"{title}考点说明.md")
+    newfmt = "--cat" in META or (not os.path.exists(_tp_main) and "最要紧的五件事" in t)
     act = section(t, "## 动作和镜头", "## 关键效果和做法")
     segs = re.findall(r"^第\s*([\d.]+)\s*–\s*([\d.]+)\s*秒（([^）]+)）", act, re.M)
     _tpp = os.path.join(os.path.dirname(path), os.path.basename(path)[:-3] + "考点说明.md")
@@ -2261,13 +2404,13 @@ def check_v3(path):
             if last_len < 1:
                 warn("最后一段不到 1 秒，结果可能看不清")
         lens = [float(e) - float(s) for s, e, _ in segs]
-        if max(lens) > 3.5:
+        if max(lens) > 3.5 and not newfmt:
             warn(f"有段落长达 {fmt_num(max(lens))} 秒，确认每 2–3 秒都有新变化")
     if not re.search(r"画面(停|在)[^。]*(结束|那一刻)", act):
         warn("最后一段没有写画面在什么时刻结束")
     eff = section(t, "## 关键效果和做法", "## 灯光和画面")
     items = re.findall(r"^\d+\.\s*(.+)$", eff, re.M)
-    if len(items) < 4:
+    if len(items) < 4 and not newfmt:
         warn(f"“关键效果和做法”只有 {len(items)} 条，一般不少于 4 条")
     for it in items:
         if not re.search(r"（(第\s*[\d.]+\s*[–-]\s*[\d.]+\s*秒|全片)", it[:40]):
@@ -2304,7 +2447,8 @@ def check_v3(path):
     if not re.search(r"[两三四五2-5]\s*层", light):
         warn("“灯光和画面”没有写明分几层光（布光层次 ≥ 2 层）")
     tpp = os.path.join(folder, f"{title}考点说明.md")
-    v30 = not os.path.exists(tpp) and ("最要紧的五件事" in t or "--cat" in META)
+    # 3.8：命令行给了 --cat 就按 3.0 以后的格式查，文件夹里残留的旧考点说明不再把新任务带回旧规则
+    v30 = newfmt
     if v30:
         cat, tp_text = _meta_v30(t, folder)
         if adv_version(tp_text) >= (3, 2):
