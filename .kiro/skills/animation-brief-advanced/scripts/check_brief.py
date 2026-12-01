@@ -18,6 +18,7 @@
 规范版本跟 SKILL.md 走，--ver 可以指定。3.1 起合并人物和机器人的类目、底线和基调，类目是角色动画时再查角色部分。
 3.2 起只查格式、硬规则和少量提醒；3.8 起再按 references/quality-v38.md 用 ERROR 查画面质量（防穿模、起形、背景质感、
 风格七件事、动态和看点、角色和人物专项、场景里的写实动物），不再查篇幅。给了 --cat 就按 3.0 以后的格式查。
+3.15 起再查卡通动物和有脸的幻想生物的正面和侧面轮廓、口鼻、眼窝、嘴、爪子、毛领、配饰、姿势和天鹅绒；3.14 及以前的角色任务用 --ver 3.14。
 
 用法：python3 check_brief.py <任务文件夹>/<标题>.md --cat 一级/二级/三级 [其他标签] [--ver 3.0]
       python3 check_brief.py <任务文件夹>/<标题>.md [--taxonomy 路径]
@@ -2431,6 +2432,56 @@ def _check_v313(t, tp_text, cat, scene, act, eff, light):
             err("群体开了运动模糊，但没写每个在一帧里拖多长、不被拖成线（按速度、快门和画面大小算）")
     ERR[e0:] = [f"3.13 群体不成线：{x}" for x in ERR[e0:]]
 
+def _check_v315(t, tp_text, cat, scene, act, eff, light):
+    """进阶版 3.15：卡通动物和有脸的幻想生物写正面和侧面轮廓、口鼻伸出和额段、眼窝、闭着的嘴、
+    爪子按腿粗、毛领是一整块、配饰贴身、姿势行、天鹅绒不像塑料（quality-v38.md 第十五节）。"""
+    if not (cat.startswith("角色动画/动物") or cat.startswith("角色动画/幻想生物")):
+        return
+    if _tag(tp_text, "视觉造型") == "写实":
+        return
+    e0 = len(ERR)
+    build = _block_text(scene, "角色搭建")
+    rows = [x.strip() for x in build.split("\n") if x.strip()]
+    def row(pat):
+        return [x for x in rows if re.match(r"[-·•]\s*(?:" + pat + ")", x)]
+    m = re.search(r"正面和侧面轮廓[：:]([^\n]+)", scene)
+    if not m:
+        err("角色搭建表后面没写“正面和侧面轮廓：”（正面看头和五官是什么形状、在哪；侧面看头顶、额段、鼻梁或喙、下巴、脖子、背线怎么连；点名最容易做歪的两三样）")
+    elif not re.search(r"别", m.group(1)):
+        err("“正面和侧面轮廓：”没点名这个物种最容易做歪的两三样（例如“别做成平脸”“别让眼睛像两颗贴在脸两边的球”）")
+    snout = row(r"口鼻|吻部|吻|喙|鼻子")
+    if snout:
+        if not any(re.search(r"伸出|往前伸|凸出|伸长", x) for x in snout):
+            err("搭建表里的口鼻或喙没写往前伸出多少（写成楔形、截锥这类往前伸的形状，写根部、前端的宽高和伸出的长度），容易做成平脸")
+        if not re.search(r"额段|喙根|从头上长出|接在头", build + (m.group(1) if m else "")):
+            err("没写额段（鼻梁和额头之间往下凹多深）或喙怎么从头上长出来，眼睛、鼻头和嘴容易落在同一个平面上")
+    for x in row(r"眼睛|眼珠|眼"):
+        if "眼窝" not in x:
+            err("搭建表里的眼睛没写先挖眼窝再放眼珠（眼裂形状大小、最多鼓出多少、两眼间距几只眼宽、在头高的哪里），容易做成贴在脸上的球")
+        if re.search(r"半球", _neg_free(x)):
+            err("眼睛写成了“半球嵌在头上”，会做成两颗鼓出来贴在脸上的球；改成埋在眼窝里、写最多鼓出多少")
+        break
+    for x in row(r"嘴"):
+        if "闭" not in x:
+            err("搭建表里的嘴没写闭着时的样子（嘴线从哪分开、沿哪走、嘴角在哪，从正面看露出什么），容易画成一条横贯脸的线")
+    for x in rows:
+        if re.search(r"爪|蹄|脚掌|手掌", x.split("：")[0] + x[:12]) and not re.search(r"腕|踝|比腿|腿粗|只比|和前爪一样|同前爪|和前蹄一样", x):
+            err(f"“{x[:12]}…”没按腿粗写爪子或蹄（只比腕或踝粗一两成、趾头怎么分开、肉垫在底面），容易做成手套或圆饼")
+    for x in row(r"毛领|鬃|胸毛|围脖|颈毛"):
+        pos_x = "，".join(c for c in re.split(r"[，。；]", x) if not re.search(r"别|不", c))
+        if re.search(r"\d\s*团|几团|一团团|[两三四五六]\s*团", pos_x):
+            err("毛领或鬃毛写成了一团团的块，会做成一堆团子；写成身体表面的一整块，写最鼓多少、边沿起伏多少")
+    for x in row(r"领巾|项圈|铃铛|围巾|布包|背包|小包|帽子|帽"):
+        if not (re.search(r"贴", x) and re.search(r"离[^。；]{0,12}(?:毫米|厘米)|留约|约\s*\d+\s*毫米", x)):
+            err(f"“{x[:10]}…”这件配饰没写怎么贴着身体走、离身体多远（带毫米），容易往外翘、看起来像身体的一部分")
+    for verb, name in ((r"趴着|趴在|趴姿|趴下", "趴姿"), (r"坐起|坐着|坐在|坐好|坐下", "坐姿"), (r"蹲着|蹲下|蹲在", "蹲姿"), (r"躺着|躺在|躺下", "躺姿")):
+        if re.search(verb, act + scene) and not row(name):
+            err(f"片子里有{name[0]}的姿势，但搭建表里没有一行“{name}：”（哪几处着地、腿怎么摆、头在哪、贴地那一面压平多少）")
+    if "天鹅绒" in t and not re.search(r"塑料|搪胶", t):
+        err("写了天鹅绒，但没写不像塑料或搪胶（加顺着毛向的细长法线纹理、粗糙度约 0.6–0.7、镜面反射调低）")
+    ERR[e0:] = [f"3.15 卡通动物：{x}" for x in ERR[e0:]]
+
+
 def check_v32(t, tp_text, folder, cat, T, segs):
     """进阶版 3.2：主文件只写要生成的内容（画面、动作、镜头、光、色、材质）和相关的专业术语，
     不写给制作模型的检查和制作步骤。检查只管格式和硬规则，内容只给少量提醒。"""
@@ -2524,6 +2575,8 @@ def check_v32(t, tp_text, folder, cat, T, segs):
             _check_v312(t, tp_text, cat, scene, act, eff, light)
         if adv_version(tp_text) >= (3, 13):
             _check_v313(t, tp_text, cat, scene, act, eff, light)
+        if adv_version(tp_text) >= (3, 15):
+            _check_v315(t, tp_text, cat, scene, act, eff, light)
     elif len(t) > cap:
         warn(f"主文件约 {len(t)} 字，偏长，一般控制在 {cap:,} 字以内")
 
