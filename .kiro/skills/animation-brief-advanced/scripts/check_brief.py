@@ -534,7 +534,7 @@ PAINTERLY = r"水墨|山水画|三渲二|平涂|描边|赛璐璐|油画感|水�
 
 def _neg_free(text):
     """去掉“别/不要/不能……”这类否定句，剩下的才算正面要求。"""
-    return "。".join(c for c in re.split(r"[。；]", text) if not re.search(r"别|不[要能做用是准拿靠以许]|禁忌|禁止|避免", c))
+    return "。".join(c for c in re.split(r"[。；]", text) if not re.search(r"别|不[要能做用是准拿靠以许叠画加]|禁忌|禁止|避免", c))
 
 
 def _check_style_mix(t, tp_text, light, limit):
@@ -861,12 +861,12 @@ def _check_lighting(t, tp_text, folder, v38=False):
         if not re.search(r"跳出来|分出来|分开|分离|勾出", light):
             err("光影（2.0）：没写主体靠什么从背景里跳出来（亮暗、冷暖、轮廓、焦外里至少两种）")
         return
-    if not re.search(r"曝光值|EV\s*\d|\d[\d,]*\s*(?:勒克斯|lx|流明)|像[^。]{0,12}(?:阴天|晴天|正午|傍晚|黄昏|夜里|月夜|室内|清晨|日出|日落|蓝调)[^。]{0,12}那么亮", light):
+    if not re.search(r"曝光值|EV\s*\d|\d[\d,]*\s*(?:勒克斯|lx|流明)|像[^。]{0,12}(?:阴天|晴天|正午|傍晚|黄昏|夜里|雨夜|深夜|夜晚|夜|月夜|室内|清晨|日出|日落|蓝调)[^。]{0,12}那么亮", light):
         err("光影（2.0）：“灯光和画面”没写整体亮度（曝光值，或照度、流明，或“像阴天正午那么亮”，见 references/lighting.md 第一节）")
     if not re.search(r"张角|角度约|见方|光源[^。]{0,12}(?:\d|很?[大小])|\d+(?:\.\d+)?\s*米[^。]{0,4}(?:宽|长|外|远)|整片[^。]{0,8}(?:天|柔光)|整个天空|大柔光|火苗[^。]{0,8}[大小]|指头大", light):
         err("光影（2.0）：没写影子软硬的依据（光源多大、离多远，或太阳的张角，见 references/lighting.md 第二节）")
     studio = re.search(r"棚|柔光箱", light)
-    if re.search(r"太阳|阳光|夕阳|朝阳", light) and not studio:
+    if re.search(r"太阳|阳光|夕阳|朝阳", _neg_free(re.sub(r"没有[^。，；]{0,6}(?:阳光|太阳)", "", light))) and not studio:
         if not re.search(r"(?:离地平线|高度|仰角|高约)[^。]{0,8}\d+\s*°|\d+\s*°[^。]{0,6}(?:高|仰角)", light):
             err("光影（2.0）：外景写了太阳，但没写太阳高度（离地平线几度，见 references/lighting.md 第三节）")
         if not re.search(r"(?:太阳|阳光|夕阳|朝阳)[^。]{0,40}(?:镜头|画面)[^。]{0,6}(?:左|右|前|后|对面|背后|身后|正对)|(?:左|右)(?:前|后)方|镜头(?:背后|身后|对面)|[东西南北]边|山口", light):
@@ -957,7 +957,7 @@ def _check_stylized(t, tp_text, folder):
             pass
 
 
-CHAR_EMO = r"开心|高兴|兴奋|得意|满足|放松|疲惫|累|困|紧张|害怕|慌|好奇|犹豫|惊讶|吃惊|委屈|失落|生气|着急|害羞|专注|不耐烦|骄傲|心疼"
+CHAR_EMO = r"期待|开心|高兴|兴奋|得意|满足|放松|疲惫|累|困|紧张|害怕|慌|好奇|犹豫|惊讶|吃惊|委屈|失落|生气|着急|害羞|专注|不耐烦|骄傲|心疼"
 CHAR_EYEW = r"眼睛|眼神|视线|目光|眼珠|摄像头|镜头模组"
 CHAR_EYE = r"角膜缘|角膜|虹膜|眼睑|泪线|泪阜|眼白|睫毛"
 CHAR_FACE = r"眉弓|颧骨|鼻梁|下颌|鼻唇沟|颊脂|人中|下巴"
@@ -1073,7 +1073,9 @@ def _check_character(t, tp_text, folder, v38=False):
         err("“动作和镜头”没写角色的情绪（开心、疲惫、紧张、好奇……）")
     elif not re.search(rf"(?:{CHAR_EMO})[^。]{{0,40}}(?:快|慢|幅度|停|拖|收着|弹|节奏|放慢|加快)", act):
         err("没写情绪怎么改变节奏（快慢、幅度、停多久，见 references/character-animation.md 第四节）")
-    if re.search(LIMBS, scene):
+    mb = re.search(r"角色搭建[：:]\s*\n((?:\s*[-·•].+\n?)+)", scene)
+    limb_text = (mb.group(1) + card) if mb else scene  # 有角色搭建表时只看角色自己的部位，别把架子腿、桌腿算成角色的腿
+    if re.search(LIMBS, limb_text):
         if not re.search(r"(?:IK|反向动力学)[^。]{0,40}(?:FK|正向动力学)|(?:FK|正向动力学)[^。]{0,40}(?:IK|反向动力学)", t):
             err("没写 IK/FK 怎么分工和切换（支撑、抓握用 IK，甩动、挥动用 FK）")
         if not re.search(r"锁脚|锁手|锁住|钉住|钉在|地板约束|子级约束", t):
@@ -2118,7 +2120,7 @@ def _check_v35(t, tp_text, act, segs):
 
 
 CLIP_WORDS = (r"碰撞|边距|厚度|实体化|反向动力学|IK|地板约束|缩裹约束|子级约束|钉在|钉住|锁住|锁在|最小间距|避让|间距|留约|"
-              r"贴住|贴着|不穿过|不陷|吃水|约束")
+              r"贴住|贴着|不穿过|不陷|吃水|约束|保持约|留约|不碰")
 ONE_LAYER = {"两": 2, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6}
 
 
@@ -2145,7 +2147,7 @@ def _check_v38(t, tp_text, folder, cat, scene, act, eff, light):
     for it in re.findall(r"^\d+\.\s*(.+)$", eff, re.M):
         if it.startswith(("难点做法", "制作顺序")):
             continue
-        if any(re.search(p, it) for p in HEAVY_SIMS.values()) and not re.search(CLIP_METHOD, it):
+        if any(re.search(p, _neg_free(it)) for p in HEAVY_SIMS.values()) and not re.search(CLIP_METHOD, it):
             err(f"关键效果“{it.split('：')[0][:14]}…”用了重模拟，但没写碰撞体的做法（碰撞距离、厚度、步数）")
     if re.search(r"步态|助跑|爬行|行走|走路|迈步|小跑|奔跑", pos) and not (
             re.search(r"反向动力学|IK", t) and re.search(r"地板约束|缩裹约束|锁住|锁在|钉住|贴地|不滑", t)):
@@ -2245,6 +2247,49 @@ def _check_v38(t, tp_text, folder, cat, scene, act, eff, light):
     WARN[w0:] = [x if x.startswith(("角色", "人物", "机器人", "动物", "风格化", "光影")) else f"3.8 质量：{x}" for x in WARN[w0:]]
 
 
+
+CONNECTORS = r"钢丝绳|铁链|链条|链子|拉索|拉链|浪风索|缆绳|缆索|钢索|电线|电缆|管线|拉杆|斜杆|撑杆|旗杆"
+LOW_AGX = r"Medium Low Contrast|Low Contrast|Very Low Contrast"
+
+
+def _check_v39(t, tp_text, cat, scene, act, eff, light):
+    """进阶版 3.9：画面清透（雾、曝光、天空空气密度、辉光、AgX 观感）和附属构件不穿模（见 references/quality-v38.md 第九、十节）。"""
+    e0 = len(ERR)
+    pos = _neg_free(t)
+    limit = section(t, "## 底线和限制")
+    photoreal = _is_photoreal(t, tp_text)
+    foggy = re.search(r"雾|霾|体积", pos)
+    if photoreal and foggy:
+        if not re.search(r"(?:近景|中景)[^。]{0,30}(?:清清楚楚|清楚|清晰|干净|反差)", t):
+            err("写实片写了雾或体积，但没写近景和中景要清楚到什么程度（例如“近景和中景的轮廓清清楚楚，反差不被雾冲淡”）")
+        if not re.search(r"(?:离地|贴地|贴着)[^。]{0,10}\d+\s*米|\d+\s*米(?:以下|以内|以外|开外)|(?:公里|米)外[^。]{0,10}(?:才|淡)|[一两二三四五几十百]+\s*(?:公里|米)(?:以外|以下|以内|开外)", t):
+            err("雾没写范围（贴地多高以下、多远以外才看得出），别只写浓淡")
+        mm = re.search(r"越远越浓|靠[^。]{0,6}雾[^。]{0,4}(?:柔化|柔)|雾里[^。]{0,8}(?:散开的光|的光)[^。]{0,6}(?:当|作|算)|晨雾里散开的光", pos)
+        if mm:
+            err(f"写了“{mm.group(0)}”：雾只是氛围，不能当一层光，也别越远越浓、靠雾柔化，会把整片冲成奶白")
+        m3 = re.search(r"第三层是[^。；]{0,12}雾", light)
+        if m3:
+            err(f"“{m3.group(0)}”：雾不能算进布光层次，第三层写轮廓光、逆光或实用光")
+    if photoreal and (foggy or re.search(r"逆光|晨|黄昏|日落|日出|夕阳|朝阳", light)):
+        m2 = re.search(LOW_AGX, light)
+        if m2:
+            err(f"有雾、逆光或晨昏的写实片用了 AgX 的“{m2.group(0)}”，会发灰发白，改用 Base Contrast 或 Medium High Contrast")
+    if re.search(r"Fog Glow", pos):
+        err("写了 Fog Glow：辉光会给全画面罩一层白晕，只用阈值调高的辉光给最亮的点")
+    if re.search(r"辉光|Glare|Bloom", pos) and not re.search(r"阈值", t):
+        err("写了辉光，但没写阈值调高、只让最亮的点泛光")
+    neg = re.sub(r"(?:不|别|没|不要|不能)[^。，；]{0,6}(?:加|提高|拉高|提|调高|加大)[^。，；]{0,6}(?:曝光|空气密度)", "", pos)
+    mm = re.search(r"(?:加|提高|拉高|提)[^。，；]{0,4}曝光|曝光[^。]{0,4}(?:加|提高|拉高)[^。]{0,4}(?:一点|半档|一档)|空气密度[^。]{0,6}(?:调高|加大|提高)", neg)
+    if mm:
+        err(f"写了“{mm.group(0)}”：曝光以受光的主体为准，别整体加曝光，物理天空的空气密度保持接近默认")
+    for cw in sorted(set(re.findall(CONNECTORS, _neg_free(scene + eff)))):
+        ctx = " ".join(x for x in re.split(r"[。\n]", t) if cw in x)
+        if not re.search(r"从[^。]{0,30}(?:接到|连到|拉到|挂到|垂到|穿到|走到)|下垂|垂成|垂度|沿着|贴着|顺着|端点|两端|一头|落在|挂在|钉在|系在|拴在|穿过[^。]{0,6}(?:导向|环|管)", ctx):
+            err(f"写了“{cw}”，但没写它两端接在哪、中间怎么走（自然下垂或贴着构件表面走），别用两点写死的直杆跨过曲面")
+    if not cat.startswith("图形动画") and not re.search(r"没写[^。]{0,6}的?构件[^。]{0,12}别[^。]{0,4}加|没写到的[^。]{0,20}别[^。]{0,6}加", limit):
+        err("“底线和限制”要写一句“主文件没写到的构件（拉杆、拉索、支架、管线……）别自己加，要加也得贴着构件表面走、不穿过别的东西”")
+    ERR[e0:] = [f"3.9 清透与构件：{x}" for x in ERR[e0:]]
+
 def check_v32(t, tp_text, folder, cat, T, segs):
     """进阶版 3.2：主文件只写要生成的内容（画面、动作、镜头、光、色、材质）和相关的专业术语，
     不写给制作模型的检查和制作步骤。检查只管格式和硬规则，内容只给少量提醒。"""
@@ -2297,16 +2342,17 @@ def check_v32(t, tp_text, folder, cat, T, segs):
     if adv_version(tp_text) >= (3, 5):
         _check_v35(t, tp_text, act, segs)
     if v37:
+        say37 = err if v38 else warn  # 3.8 起这几段是必写的画面内容
         if "制作顺序" not in eff:
-            warn("“关键效果和做法”第一段没写“制作顺序：”（摆大块 → 一块块建 → 每块渲小图对照改对 → 整片渲染，见 references/brief-v32.md 第六节）")
+            say37("“关键效果和做法”第一段没写“制作顺序：”（摆大块 → 一块块建 → 每块渲小图对照改对 → 整片渲染，见 references/brief-v32.md 第六节）")
         if "难点做法" not in eff:
-            warn("“关键效果和做法”没写“难点做法：”（3–5 样最容易做坏的东西怎么建）")
+            say37("“关键效果和做法”没写“难点做法：”（3–5 样最容易做坏的东西怎么建）")
         m = re.search(r"空间关系[：:]\s*\n((?:\s*[-·•].+\n?)+)", scene)
         n = len(re.findall(r"^\s*[-·•]", m.group(1), re.M)) if m else 0
         if n < 8:
-            warn(f"“场景和主体”的“空间关系：”只有 {n} 条，一般写 8–15 条（谁和谁、什么关系、多远），分行列出")
+            say37(f"“场景和主体”的“空间关系：”只有 {n} 条，一般写 8–15 条（谁和谁、什么关系、多远），分行列出")
         if cat.startswith("角色动画") and "角色搭建" not in scene:
-            warn("角色片没写“角色搭建：”（每个部位的形状、尺寸和接法，见 references/character-animation.md 第二点五节）")
+            say37("角色片没写“角色搭建：”（每个部位的形状、尺寸和接法，见 references/character-animation.md 第二点五节）")
     if adv_version(tp_text) >= (3, 6) and "--stylized-ok" not in META:
         city = cat.startswith("场景动画/城市街景") or (cat.startswith("场景动画") and "赛博朋克" in t)
         shape, render = _tag(tp_text, "视觉造型"), _tag(tp_text, "渲染风格")
@@ -2327,6 +2373,8 @@ def check_v32(t, tp_text, folder, cat, T, segs):
         cap = 6500 if cat.startswith("角色动画") or cat.startswith("场景动画/城市街景") else 6000
     if v38:
         _check_v38(t, tp_text, folder, cat, scene, act, eff, light)
+        if adv_version(tp_text) >= (3, 9):
+            _check_v39(t, tp_text, cat, scene, act, eff, light)
     elif len(t) > cap:
         warn(f"主文件约 {len(t)} 字，偏长，一般控制在 {cap:,} 字以内")
 
