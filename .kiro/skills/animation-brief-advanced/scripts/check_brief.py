@@ -2413,6 +2413,24 @@ def _check_v312(t, tp_text, cat, scene, act, eff, light):
             err("写了远景，但“空间关系：”里没写它在画面哪一块、前面有没有东西挡着（前景别把地平线挡完）")
     ERR[e0:] = [f"3.12 姿势光晕疏密：{x}" for x in ERR[e0:]]
 
+
+CROWD = r"鸟群|鱼群|虫群|蜂群|鸽群|花瓣带|花带|灯河|车流|萤火"
+
+
+def _check_v313(t, tp_text, cat, scene, act, eff, light):
+    """进阶版 3.13：大量的小东西别排成线、别出条纹（quality-v38.md 第十四节）。"""
+    e0 = len(ERR)
+    pos = _neg_free(t)
+    crowd = re.search(CROWD, scene + eff) and re.search(TINY_COUNT + r"|几百只|上千只|几千只|一万|万只", t)
+    if crowd:
+        if not re.search(r"不排成|不成行|不成列|别排成|不许[^。]{0,12}排成|不拉成|不拧成|别被[^。]{0,10}拧成", t):
+            err("写了成百上千的群体，但没写它们不排成线（行、列、一串串），起点要随机散点、每个的朝向大小相位随机")
+        if re.search(r"漩涡力场|涡流力场", pos):
+            err("正面写了漩涡力场去带群体：它会把几千个粒子收成一股股竖着的流，改成用移动的目标点或路线带着走")
+        if re.search(r"运动模糊", light + eff) and not re.search(r"拖成线|拖成竖线|拖成条纹|拖不到|拖影不超过", t):
+            err("群体开了运动模糊，但没写每个在一帧里拖多长、不被拖成线（按速度、快门和画面大小算）")
+    ERR[e0:] = [f"3.13 群体不成线：{x}" for x in ERR[e0:]]
+
 def check_v32(t, tp_text, folder, cat, T, segs):
     """进阶版 3.2：主文件只写要生成的内容（画面、动作、镜头、光、色、材质）和相关的专业术语，
     不写给制作模型的检查和制作步骤。检查只管格式和硬规则，内容只给少量提醒。"""
@@ -2504,6 +2522,8 @@ def check_v32(t, tp_text, folder, cat, T, segs):
             _check_v311(t, tp_text, cat, scene, act, eff, light)
         if adv_version(tp_text) >= (3, 12):
             _check_v312(t, tp_text, cat, scene, act, eff, light)
+        if adv_version(tp_text) >= (3, 13):
+            _check_v313(t, tp_text, cat, scene, act, eff, light)
     elif len(t) > cap:
         warn(f"主文件约 {len(t)} 字，偏长，一般控制在 {cap:,} 字以内")
 
