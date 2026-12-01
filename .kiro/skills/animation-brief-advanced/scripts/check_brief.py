@@ -644,7 +644,7 @@ DYN_CLASSES = {
     "N": r"远处[^。]{0,16}(?:动|飘|走|晃|闪|推|翻|点头)|云[^。]{0,4}(?:走|移)",
 }
 ANIMALS = r"甲虫|步甲|蚂蚁|蜻蜓|蝴蝶|蜜蜂|蜗牛|螃蟹|寄居蟹|海鸥|鸽子|鸽群|鸟|鱼|猫|狗|鹿|海龟|青蛙|鲲"
-NOT_ANIMAL = r"雀斑|鼠标|龟裂|龟背纹|蜂窝|蜂蜡|燕尾|鹰嘴|鸭舌|牛仔|羊毛|狗尾巴草|鱼尾纹|鱼鳞瓦|鱼鳞纹|鱼鳞状|鱼骨|鱼肚白|鱼线|鱼竿|鱼丸|鸟瞰|鸟巢蕨|鸟居|猫眼|猫爪纹|狗尾草|马赛克|马路|马头墙|蝴蝶结|蝶形|龙骨|龙脑香|龙头"
+NOT_ANIMAL = r"鸟笼|铅笔猫|画的猫|猫头鹰形|雀斑|鼠标|龟裂|龟背纹|蜂窝|蜂蜡|燕尾|鹰嘴|鸭舌|牛仔|羊毛|狗尾巴草|鱼尾纹|鱼鳞瓦|鱼鳞纹|鱼鳞状|鱼骨|鱼肚白|鱼线|鱼竿|鱼丸|鸟瞰|鸟巢蕨|鸟居|猫眼|猫爪纹|狗尾草|马赛克|马路|马头墙|蝴蝶结|蝶形|龙骨|龙脑香|龙头"
 
 
 def _fauna_text(text):
@@ -2312,7 +2312,7 @@ def _check_v310(t, tp_text, cat, scene, act, eff, light):
     """进阶版 3.10：近景动物和前景植物的搭建表、逆光写清迎着镜头的一面、天空分层、远处群体按画面算大小（references/quality-v38.md 第十一节）。"""
     e0 = len(ERR)
     photoreal = _is_photoreal(t, tp_text)
-    if photoreal and cat.startswith(("场景动画", "现象动画")):
+    if (photoreal and cat.startswith(("场景动画", "现象动画"))) or (adv_version(tp_text) >= (3, 11) and not cat.startswith(("图形动画", "角色动画"))):
         if _near(scene + act, FAUNA_WIDE, 10) and len(_block_rows(scene, "近景动物搭建")) < 6:
             err("离镜头 10 米以内有动物，要写一段“近景动物搭建：”，分行写 6–12 个部位，每行写形状、尺寸和接法，再写这个物种一眼认得出的轮廓和在这条片子的光里是什么颜色")
         if _near(scene + act, PLANTS_NEAR, 5) and len(_block_rows(scene, "前景植物搭建")) < 5:
@@ -2331,6 +2331,57 @@ def _check_v310(t, tp_text, cat, scene, act, eff, light):
     if photoreal and re.search(r"天空|天色|晚霞|太阳在画面", route) and not re.search(r"天顶|渐变|分层|分段|一路往上|往上[^。]{0,10}(?:变|转|褪)", light):
         err("起幅或落幅里有一大块天空，但没写天空从地平线（或太阳周围）到天顶怎么分层变色，容易整片一个颜色")
     ERR[e0:] = [f"3.10 近景与光：{x}" for x in ERR[e0:]]
+
+
+KANDIAN_PLANTS = r"芦苇|芦花|花枝|樱花|杏花|花树|竹|草丛|草叶|蕨|麦|稻|灌木|花丛|枝条|树枝|藤|葱|辣椒叶|雏菊|仙人掌|瓦松|嫩叶|柳枝"
+TINY_COUNT = r"(?:几百|上百|上千|几千|成千上万|[一二两三四五六七八九十]万|\d[\d,]{2,})\s*(?:只|盏|辆|个|顶|条|头|把)"
+
+
+def _check_v311(t, tp_text, cat, scene, act, eff, light):
+    """进阶版 3.11：看点里的主角都有搭建表、写实片写固有色、小东西按画面算大小（references/quality-v38.md 第十二节）。"""
+    if cat.startswith("图形动画"):
+        return
+    e0 = len(ERR)
+    photoreal = _is_photoreal(t, tp_text)
+    kind = _char_kind(cat) if cat.startswith("角色动画") else ""
+    has_char = len(_block_rows(scene, "角色搭建")) >= 8
+    chunks = re.findall(r"(?:是第[一二三四]个看点|这是第[一二三四]个看点)[：:]([^\n]+?)(?:。|$)", act)
+    if not chunks:  # 看点写成“……约 2 米，是第一个看点；”时，用这一段里看点前后的句子
+        chunks = [x for p in re.findall(r"^第\s*[\d.]+\s*–[^\n]*看点[^\n]*", act, re.M) for x in re.split(r"。", p) if "看点" in x]
+    need = set()
+    for c in chunks:
+        c2 = _fauna_text(c)
+        c3 = re.sub(r"竹篾|竹筐|竹篮|竹扫帚|竹杆|竹竿", "", c2)
+        hit = False
+        if re.search(FAUNA_WIDE, c2):
+            need.add("近景动物搭建"); hit = True
+        if re.search(KANDIAN_PLANTS, c3):
+            need.add("前景植物搭建"); hit = True
+        selfw = r"她|他|它|眼睛|脸|手指|指腹|指关节|耳廓|眉头|额角|嘴角|肉垫|身体|身子|裙边|气泡|羽片|胸窗|光圈|叉瓦|发条|齿轮|擒纵|脸盘|爪尖"
+        body_parts = r"头顶|尾巴|翅膀|羽|爪|喙|胸口|肩上|趾|毛|鳞|眼睛|角膜"
+        others = [x for x in re.split(r"[，、；]", c3) if x.strip() and not re.search(FAUNA_WIDE + "|" + KANDIAN_PLANTS + "|" + body_parts + ("|" + selfw if has_char else ""), x)]
+        if len(others) >= 2:
+            need.add("近景物件搭建")
+    mins = {"近景动物搭建": 6, "前景植物搭建": 5, "近景物件搭建": 5}
+    if kind in ("动物", "幻想生物") and has_char:
+        # 主角色自己的看点用角色搭建；只在看点里出现别的物种时才要近景动物搭建
+        if not any(re.search(r"蜗牛|水黾|麻雀|鸽|鸟|蝴蝶|蜻蜓|鱼|蟹", _fauna_text(c)) for c in chunks):
+            need.discard("近景动物搭建")
+    for name in sorted(need):
+        if len(_block_rows(scene, name)) < mins[name]:
+            err(f"看点里有要近看的{ {'近景动物搭建': '动物', '前景植物搭建': '植物', '近景物件搭建': '东西'}[name] }，要在“场景和主体”写一段“{name}：”，分行写至少 {mins[name]} 行，每行写形状、尺寸（带单位）和接法，比例全部从这张表来")
+    if photoreal and "固有色" not in t:
+        err("写实片没写固有色：每种主材质写一句它在白光下本来的颜色，再写在这条片子的光里看起来什么样；暖冷的观感来自光，别刷进材质")
+    far_tiny = False
+    for sent in re.split(r"[。\n]", scene + eff + act):
+        if re.search(TINY_COUNT, sent):
+            ds = [int(x.replace(",", "")) for x in re.findall(r"(\d[\d,]*)\s*米", sent)]
+            if (ds and max(ds) > 300) or re.search(r"\d+\s*公里", sent):
+                far_tiny = True
+    if far_tiny:
+        if not re.search(r"像素|画面里[^。]{0,10}(?:一个|一粒|小)?(?:点|亮点|黑点)", t):
+            err("几百上千个的小东西放在了几百米外，没写一个在画面里多大（例如“每盏灯在画面里约两三个像素的亮点”）；小于两个像素会糊成一团、亮的会闪，拉近、换焦距或当成整体的光写")
+    ERR[e0:] = [f"3.11 看点与固有色：{x}" for x in ERR[e0:]]
 
 def check_v32(t, tp_text, folder, cat, T, segs):
     """进阶版 3.2：主文件只写要生成的内容（画面、动作、镜头、光、色、材质）和相关的专业术语，
@@ -2419,6 +2470,8 @@ def check_v32(t, tp_text, folder, cat, T, segs):
             _check_v39(t, tp_text, cat, scene, act, eff, light)
         if adv_version(tp_text) >= (3, 10):
             _check_v310(t, tp_text, cat, scene, act, eff, light)
+        if adv_version(tp_text) >= (3, 11):
+            _check_v311(t, tp_text, cat, scene, act, eff, light)
     elif len(t) > cap:
         warn(f"主文件约 {len(t)} 字，偏长，一般控制在 {cap:,} 字以内")
 
