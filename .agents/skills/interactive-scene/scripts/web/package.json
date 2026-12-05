@@ -1,0 +1,19 @@
+{
+  "name": "interactive-scene-tools",
+  "private": true,
+  "type": "module",
+  "description": "interactive-scene skill 的网页端检查脚本",
+  "scripts": {
+    "check-glb": "node check_glb.mjs",
+    "verify": "node verify_page.mjs",
+    "optimize": "gltf-transform optimize"
+  },
+  "dependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "draco3dgltf": "^1.5.7",
+    "meshoptimizer": "^0.25.0",
+    "playwright": "^1.65.2"
+  }
+}

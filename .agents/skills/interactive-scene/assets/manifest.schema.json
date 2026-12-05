@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "interactive-scene/manifest.schema.json",
+  "title": "interactive-scene 交互清单",
+  "description": "画面里每个看得见的物体和它的交互。轴向一律用 Blender 物体的局部轴（Z 朝上，-Y 朝前）。",
+  "type": "object",
+  "required": ["version", "scene", "budget", "objects"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": "0.1" },
+    "scene": {
+      "type": "object",
+      "required": ["name", "title", "unit", "style"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "title": { "type": "string" },
+        "unit": { "const": "m" },
+        "style": {
+          "type": "object",
+          "required": ["route", "tone_mapping"],
+          "additionalProperties": false,
+          "properties": {
+            "route": { "enum": ["photoreal", "stylized"] },
+            "tone_mapping": { "enum": ["AgX"] },
+            "mood": { "type": "string" }
+          }
+        },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "device": { "type": "string" },
+            "fps": { "type": "integer", "minimum": 24 },
+            "resolution": { "type": "string", "pattern": "^[0-9]+x[0-9]+$" }
+          }
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "required": ["triangles", "texture_mb", "draw_calls"],
+      "additionalProperties": false,
+      "properties": {
+        "triangles": { "type": "integer", "minimum": 1 },
+        "texture_mb": { "type": "number", "exclusiveMinimum": 0 },
+        "draw_calls": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "objects": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/object" }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "axis": { "enum": ["x", "y", "z", "-x", "-y", "-z"] },
+    "range": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "object": {
+      "type": "object",
+      "required": ["id", "label", "layer", "interaction", "collider"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string", "description": "中文名，网页上显示" },
+        "description": { "type": "string", "description": "点击后显示的一两句说明" },
+        "parent": { "$ref": "#/$defs/id" },
+        "layer": { "enum": ["near", "mid", "far"] },
+        "interaction": { "$ref": "#/$defs/interaction" },
+        "collider": {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "enum": ["box", "capsule", "convex", "mesh", "none"] }
+          }
+        },
+        "supported_by": { "$ref": "#/$defs/id", "description": "静止时压在哪个物体上，用于悬空检查" },
+        "contacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["with", "gap_mm"],
+            "additionalProperties": false,
+            "properties": {
+              "with": { "$ref": "#/$defs/id" },
+              "gap_mm": { "type": "number", "minimum": 0 },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "material": { "type": "string" },
+        "notes": { "type": "string" }
+      }
+    },
+    "interaction": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["inspect", "hinge", "slide", "rotate", "toggle", "button", "pickup", "push"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "hinge" } } },
+          "then": { "required": ["axis", "range_deg"], "properties": { "axis": { "$ref": "#/$defs/axis" }, "range_deg": { "$ref": "#/$defs/range" }, "rest_deg": { "type": "number" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "slide" } } },
+          "then": { "required": ["axis", "range_m"], "properties": { "axis": { "$ref": "#/$defs/axis" }, "range_m": { "$ref": "#/$defs/range" }, "rest_m": { "type": "number" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "rotate" } } },
+          "then": { "required": ["axis"], "properties": { "axis": { "$ref": "#/$defs/axis" }, "range_deg": { "$ref": "#/$defs/range" }, "steps": { "type": "integer", "minimum": 2 } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "toggle" } } },
+          "then": {
+            "required": ["states", "initial", "effects"],
+            "properties": {
+              "states": { "type": "array", "items": { "type": "string" }, "minItems": 2 },
+              "initial": { "type": "string" },
+              "effects": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["target", "property", "values"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "target": { "type": "string", "description": "Blender 物体名，可以是灯光或网格" },
+                    "property": { "enum": ["light_intensity", "emissive_intensity", "visible"] },
+                    "values": { "type": "array", "description": "每个状态一个值。light_intensity 和 emissive_intensity 是倍数，1 就是 Blender 里设的亮度（按打开时的亮度设）；visible 是 true/false" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "button" } } },
+          "then": { "required": ["axis", "travel_m", "triggers"], "properties": { "axis": { "$ref": "#/$defs/axis" }, "travel_m": { "type": "number", "exclusiveMinimum": 0 }, "triggers": { "$ref": "#/$defs/id" } } }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["pickup", "push"] } } },
+          "then": { "required": ["mass_kg"], "properties": { "mass_kg": { "type": "number", "exclusiveMinimum": 0 } } }
+        }
+      ]
+    }
+  }
+}

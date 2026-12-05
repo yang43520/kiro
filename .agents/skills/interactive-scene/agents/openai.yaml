@@ -1,0 +1,4 @@
+interface:
+  display_name: "写实可交互场景"
+  short_description: "Blender 建模到 three.js，画面里每个物体都能交互"
+  default_prompt: "用 $interactive-scene 做一个写实的可交互场景："
