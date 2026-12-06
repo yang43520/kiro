@@ -114,6 +114,10 @@ async function main() {
   convertMaterials(renderer, gltf.scene); // 要在 Registry 复制开关材质之前
   scene.add(gltf.scene);
   setupCamera(gltf, camera, controls);
+  // 环境循环动画（窗帘轻摆、树叶、晾的衣服）：Blender 里做成形态键或骨骼动画，导出成 glTF 动画，这里全部循环播放。
+  // 只能放在不在清单里的子网格上，清单物体的动作归交互管。
+  const mixer = gltf.animations.length ? new THREE.AnimationMixer(gltf.scene) : null;
+  for (const clip of gltf.animations) mixer.clipAction(clip).setLoop(THREE.LoopRepeat, Infinity).play();
   const sun = findSun(gltf.scene, rc.sunName);
   if (!sun) warn('场景里没有方向光（太阳），接触阴影和体积光不会生效');
   setupShadows(gltf.scene, sun, rc);
@@ -148,6 +152,7 @@ async function main() {
       ...info,
       backend: renderer.backend?.isWebGPUBackend ? 'WebGPU' : 'WebGL2',
       lightmappedMeshes: bakedMeshes.size,
+      ambientClips: gltf.animations.map((c) => c.name),
       probes: false,
     },
     bodies() {
@@ -211,6 +216,7 @@ async function main() {
     timer.update(timestamp);
     const dt = Math.min(timer.getDelta(), 0.1);
     interactions.update(dt);
+    mixer?.update(dt);
     physics?.step(dt);
     controls.update();
     volume?.update();

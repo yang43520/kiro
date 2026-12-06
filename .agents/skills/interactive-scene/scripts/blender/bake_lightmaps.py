@@ -2,7 +2,7 @@
 
 用法：
   blender -b scene.blend --python bake_lightmaps.py -- scene.manifest.json web/public/lightmaps \\
-      [--size 1024] [--samples 256] [--margin 4] [--gpu] [--save]
+      [--size 1024] [--samples 256] [--margin 4] [--gpu] [--open] [--save]
 
 烘什么（和网页的分工）：
   - 网页里太阳直射是实时方向光（有阴影，会跟着窗扇、抽屉动），所以贴图里**不含太阳直射**。
@@ -18,6 +18,10 @@
   - 会动的（hinge、slide、rotate、button、pickup、push）和它们的子物体不烘，网页里用光照探针照亮。
   - 碰撞体 <id>_col 不烘。
 
+--open：烘之前把所有 hinge、slide 摆到离静止位置最远的一端（柜门全开、抽屉全拉出），烘完放回。
+  柜子、抽屉的内壁是柜体的一部分，属于静物要烘；关着门烘，里面是全黑的，网页里一开门就露馅。
+  门、抽屉本身会动，不烘，网页里由光照探针照亮，所以开着烘不会让门板多出不该有的光。
+
 每个网格加一套叫 lightmap 的 UV（第二套，导出成 TEXCOORD_1），没有第一套 UV 的先补一套。
 输出 <目录>/<网格名>.hdr 和 lightmaps.json（{"maps": {网格名: 文件名}}）。
 加 --save 会把新 UV 和材质存回 .blend，导出 GLB 前要存，否则 GLB 里没有第二套 UV。
@@ -31,7 +35,9 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import finish, is_visible_mesh, load_manifest, owner_of, script_args  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
+
+from _common import AXIS_VECTORS, finish, is_visible_mesh, load_manifest, owner_of, script_args  # noqa: E402
 
 MOVING = {"hinge", "slide", "rotate", "button", "pickup", "push"}
 
@@ -41,7 +47,7 @@ def parse():
     if len(args) < 2:
         print(__doc__)
         finish(2)
-    opts = {"size": 1024, "samples": 256, "margin": 4, "save": "--save" in args, "gpu": "--gpu" in args}
+    opts = {"size": 1024, "samples": 256, "margin": 4, "save": "--save" in args, "gpu": "--gpu" in args, "open": "--open" in args}
     pos, i = [], 0
     while i < len(args):
         a = args[i]
@@ -134,6 +140,25 @@ def set_target(obj, image):
         nodes.active = node
 
 
+def open_all(objects):
+    """把 hinge、slide 摆到最远的一端，返回恢复用的列表。"""
+    saved = []
+    for oid, entry in objects.items():
+        ix = entry["interaction"]
+        obj = bpy.data.objects.get(oid)
+        if obj is None or ix["type"] not in {"hinge", "slide"}:
+            continue
+        lo, hi = ix["range_deg"] if ix["type"] == "hinge" else ix["range_m"]
+        rest = ix.get("rest_deg" if ix["type"] == "hinge" else "rest_m", 0)
+        far = hi if abs(hi - rest) >= abs(lo - rest) else lo
+        axis = Vector(AXIS_VECTORS[ix["axis"]])
+        delta = Matrix.Rotation(math.radians(far - rest), 4, axis) if ix["type"] == "hinge" else Matrix.Translation(axis * (far - rest))
+        saved.append((obj, obj.matrix_basis.copy()))
+        obj.matrix_basis = obj.matrix_basis @ delta
+    bpy.context.view_layer.update()
+    return saved
+
+
 def mute_emission():
     """把所有材质的自发光临时调成 0，返回恢复用的列表。"""
     saved = []
@@ -182,6 +207,7 @@ def main():
     suns = [o for o in lights if o.data.type == "SUN" and not o.hide_render]
 
     maps = {}
+    posed = open_all(objects) if opts["open"] else []
     emission = mute_emission()
     try:
         for i, obj in enumerate(meshes):
@@ -226,6 +252,9 @@ def main():
                 bpy.data.images.remove(img)
             print(f"[{i + 1}/{len(meshes)}] {obj.name} -> {fname}")
     finally:
+        for obj, basis in posed:
+            obj.matrix_basis = basis
+        bpy.context.view_layer.update()
         for sock, value in emission:
             sock.default_value = value
         for o in lights:

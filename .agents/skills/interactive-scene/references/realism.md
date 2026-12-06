@@ -35,8 +35,10 @@
 ## 三、光照贴图怎么烘
 
 ```
-blender -b blender/scene.blend --python scripts/blender/bake_lightmaps.py -- scene.manifest.json web/public/lightmaps --size 1024 --samples 256 --gpu --save
+blender -b blender/scene.blend --python scripts/blender/bake_lightmaps.py -- scene.manifest.json web/public/lightmaps --size 1024 --samples 256 --gpu --open --save
 ```
+
+- 光照贴图是半精度 HDR，一张 2048 的约 32 MB 显存，1024 的约 8 MB。预算里要算上它们。
 
 - 只烘不动的东西：清单里 inspect 类型、自己和祖先都不会动的物体，加上它们下面不在清单里的子网格。会动的东西靠光照探针。
 - 分两次烘再相加：A 只开世界环境，烘 Diffuse 的直接加间接；B 只开太阳，世界调黑，只烘间接。所以贴图里是"天光全部加太阳的反弹"，太阳直射留给实时光，开关窗、拉抽屉时影子才对。
@@ -91,6 +93,14 @@ three.js r187 的 GLTFLoader 能读这些 glTF 扩展，Blender 5.0 的导出器
 - 浮尘和光柱用同一个盒子；数量几百颗，颗粒 1.5–4 毫米，往上飘的速度每秒一厘米左右。
 - 热气、烟挂在物体上，拿起来跟着走；透明度 0.1 左右，太浓就像假的。
 - 0.3 的粒子是固定循环，不能随交互开关（比如拔了瓶塞才冒气）。
+
+## 五点五、环境循环动画
+
+窗帘轻摆、沙发巾流苏抖、树叶和晾的衣服动：在 Blender 里用形态键或几根骨骼做成五到八秒的无缝循环，导出成 glTF 动画，模板加载后用 `AnimationMixer` 全部循环播放（`window.__scene.realism.ambientClips` 列出名字）。只能动形态键和不在清单里的子网格，清单物体的位置归交互管。
+
+## 五点六、柜子里面的光
+
+柜门、抽屉关着的时候烘光照贴图，柜子里面是全黑的，网页里一开门就露馅。`bake_lightmaps.py` 加 `--open` 会在烘之前把所有 hinge、slide 摆到最远的一端（门全开、抽屉全拉出），烘完放回。柜体内壁是静物，开着门烘才照得进光；门和抽屉本身会动、不烘，由光照探针照亮。门关上以后柜子里会比真实情况亮一点，这是可以接受的取舍。
 
 ## 六、对比参考图时先查什么
 

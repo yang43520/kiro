@@ -109,7 +109,7 @@ metadata:
 | `scripts/validate_manifest.py` | `python scripts/validate_manifest.py scene.manifest.json` | 只依赖 Python 标准库，检查清单字段、id 唯一、父子关系、每种交互的必填项 |
 | `scripts/blender/apply_manifest.py` | `blender -b scene.blend --python scripts/blender/apply_manifest.py -- scene.manifest.json --save` | 把清单写进同名物体的自定义属性 `ix`（JSON 字符串）和 `ix_type` |
 | `scripts/blender/check_scene.py` | `blender -b scene.blend --python scripts/blender/check_scene.py -- scene.manifest.json --report reports/check_scene.json` | 检查缺失物体、未归属的可见网格、未应用的缩放、原点、碰撞体、悬空、静止穿模和活动范围内的穿模、三角面预算 |
-| `scripts/blender/bake_lightmaps.py` | `blender -b scene.blend --python scripts/blender/bake_lightmaps.py -- scene.manifest.json web/public/lightmaps --size 1024 --samples 256 --gpu --save` | 给不动的物体加第二套 UV，用 Cycles 烘天光和太阳反弹的光照贴图（HDR），写 `lightmaps.json` |
+| `scripts/blender/bake_lightmaps.py` | `blender -b scene.blend --python scripts/blender/bake_lightmaps.py -- scene.manifest.json web/public/lightmaps --size 1024 --samples 256 --gpu --open --save` | 给不动的物体加第二套 UV，用 Cycles 烘天光和太阳反弹的光照贴图（HDR），写 `lightmaps.json`；`--open` 先把门和抽屉全打开再烘，柜子里面才有光 |
 | `scripts/blender/export_glb.py` | `blender -b scene.blend --python scripts/blender/export_glb.py -- web/public/scene.raw.glb` | 按固定设置导出 GLB（带 extras、应用修改器、+Y 朝上、导出灯光） |
 | `scripts/web/optimize.sh` | `scripts/web/optimize.sh scene.raw.glb scene.glb [webp\|ktx2] [4096]` | 压缩网格和贴图，关掉合并网格、拍平层级、简化这些会破坏交互的步骤 |
 | `scripts/web/check_glb.mjs` | `node scripts/web/check_glb.mjs web/public/scene.glb scene.manifest.json [--lightmaps web/public/lightmaps/lightmaps.json]` | 核对 GLB 里每个清单物体都在、带 `ix` 数据，统计三角面和贴图；给了 `--lightmaps` 再查每个烘焙网格都有第二套 UV |
@@ -121,6 +121,6 @@ Node 脚本的依赖写在 `scripts/web/package.json`，第一次用之前在该
 
 ## 5. 版本记录
 
-- 0.3：真实感。网页模板换成 WebGPURenderer（自动退回 WebGL 2），新增 `realism.js`：ultra/high/low 三档后期（SSGI 或 GTAO、SSR、太阳接触阴影、只对自发光的辉光、TRAA），光照贴图（按网格名、第二套 UV），光照探针网格（会动的东西用，开关灯后重烘），太阳光柱体积光，浮尘和挂在物体上的热气软粒子；项目设置改成 `public/scene.config.json` 覆盖默认值。新增 `bake_lightmaps.py`（Cycles 分两次烘天光和太阳反弹，关掉自发光，乘 π 存 HDR）。压缩保留第二套 UV；`check_glb.mjs` 查光照贴图；`verify_page.mjs` 记录真实感效果、加 `--quality`。新增 `references/realism.md`。
+- 0.3：真实感。网页模板换成 WebGPURenderer（自动退回 WebGL 2），新增 `realism.js`：ultra/high/low 三档后期（SSGI 或 GTAO、SSR、太阳接触阴影、只对自发光的辉光、TRAA），光照贴图（按网格名、第二套 UV），光照探针网格（会动的东西用，开关灯后重烘），太阳光柱体积光，浮尘和挂在物体上的热气软粒子；项目设置改成 `public/scene.config.json` 覆盖默认值。新增 `bake_lightmaps.py`（Cycles 分两次烘天光和太阳反弹，关掉自发光，乘 π 存 HDR）。压缩保留第二套 UV；`check_glb.mjs` 查光照贴图；`verify_page.mjs` 记录真实感效果、加 `--quality`。新增 `references/realism.md`。网页自动循环播放 GLB 里的环境动画（窗帘、流苏、树叶）；`bake_lightmaps.py --open`；`verify_page.mjs` 对很慢的转动（挂钟指针）改成核对转速。
 - 0.2：toggle 新增 `spin`（连续转动，转/秒）和 `oscillate`（来回摆动，振幅度数），都带加速减速；`check_scene.py` 检查转一圈、摆一遍扫过的空间，`verify_page.mjs` 核对每个档位真的在转或真的停了；父级按最近的清单祖先比，中间可以隔着不在清单里的转轴物体；写进交互底线。示例加了一台有两档和摇头的台扇。
 - 0.1：初版。清单驱动的流程、硬性规则、清单 Schema 和示例、Blender 检查和导出脚本、three.js 模板。各 references 文件是初版要点，后续按实际任务补充。

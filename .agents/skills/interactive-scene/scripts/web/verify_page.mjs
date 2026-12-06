@@ -159,7 +159,9 @@ if (info.ready) {
             continue;
           }
           const key = e.property === 'spin' ? 'spinAngle' : 'oscAngle';
-          const moved = Math.abs(mb[key] - ma[key]) > 0.5;
+          // 很慢的转动（挂钟分针、时针）0.4 秒挪不到半度，改成看转速对不对
+          const slow = e.property === 'spin' && want > 0 && want * 360 * 0.4 < 0.5;
+          const moved = slow ? Math.abs(mb.spinSpeed - want) < want * 0.05 + 1e-6 : Math.abs(mb[key] - ma[key]) > 0.5;
           if (want > 0 && !moved) error('motion', obj.id, `状态 ${cur.state} 下 ${e.target} 应该在${e.property === 'spin' ? '转' : '摆'}，但没动`);
           if (want === 0 && moved) error('motion', obj.id, `状态 ${cur.state} 下 ${e.target} 应该停住，但还在动`);
         }
