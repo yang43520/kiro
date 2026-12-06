@@ -15,6 +15,7 @@
   floating       supported_by 或 pickup/push 的物体离支撑面超过 3 毫米
   contact_gap    声明的接触间隙和实际差得多
   origin         铰链的原点像在物体中间（警告）
+  motion_overlap toggle 控制的 spin（连续转动）或 oscillate（来回摆）转一圈或摆一遍时穿过别的东西
   budget         三角面超预算
 退出码：0 没有错误，1 有错误。
 """
@@ -186,9 +187,10 @@ def main():
             report.error("missing", oid, "Blender 里没有这个物体")
             continue
         want = entry.get("parent")
-        have = obj.parent.name if obj.parent else None
+        # 父级按"最近的清单物体祖先"比，中间可以隔着不在清单里的转轴空物体或网格（比如风扇的摇头颈）
+        have = owner_of(obj.parent, manifest_ids) if obj.parent else None
         if want != have:
-            report.error("parent", oid, f"清单 parent={want}，Blender 里是 {have}")
+            report.error("parent", oid, f"清单 parent={want}，Blender 里最近的清单祖先是 {have}")
         if any(abs(s - 1.0) > 1e-4 for s in obj.scale):
             report.error("scale", oid, f"缩放没应用：{tuple(round(s, 4) for s in obj.scale)}，先 Apply Scale")
         ctype = entry["collider"]["type"]
@@ -354,6 +356,68 @@ def main():
         finally:
             obj.matrix_basis = basis
             bpy.context.view_layer.update()
+
+    # 8. 连续转动（spin）和摆动（oscillate）扫过的空间：扇叶不能碰网罩，摇头不能碰墙
+    for oid, entry in present.items():
+        ix = entry["interaction"]
+        if ix["type"] != "toggle":
+            continue
+        for eff in ix.get("effects", []):
+            prop = eff.get("property")
+            if prop not in {"spin", "oscillate"}:
+                continue
+            target = bpy.data.objects.get(eff["target"])
+            if target is None:
+                continue
+            if max(eff["values"]) <= 0:
+                continue
+            moving_objs = [target] + descendants(target)
+            moving_names = {o.name for o in moving_objs}
+            mover = Group(eff["target"], [o for o in moving_objs if is_visible_mesh(o)])
+            if not mover.meshes:
+                report.warn("motion", oid, f"{eff['target']} 下面没有可见网格，{prop} 转了也看不见")
+                continue
+            # 别的物体去掉跟着一起动的网格（同一个风扇头里，网罩不动、扇叶动）
+            others = []
+            for k, g in groups.items():
+                if k in moving_names:
+                    continue
+                rest_meshes = [m for m in g.meshes if m.name not in moving_names]
+                if not rest_meshes:
+                    continue
+                og = g if len(rest_meshes) == len(g.meshes) else Group(k, rest_meshes)
+                if og is not g:
+                    og.build(depsgraph)
+                if og.bvh is not None:
+                    others.append(og)
+            if prop == "spin":
+                samples = [i * 30 for i in range(12)]
+            else:
+                amp = max(eff["values"])
+                samples = [-amp + 2 * amp * i / (opts["samples"] - 1) for i in range(opts["samples"])]
+            axis = Vector(AXIS_VECTORS[eff["axis"]])
+            basis = target.matrix_basis.copy()
+            hit_names = set()
+            try:
+                for deg in samples:
+                    target.matrix_basis = basis @ Matrix.Rotation(math.radians(deg), 4, axis)
+                    bpy.context.view_layer.update()
+                    mover.build(bpy.context.evaluated_depsgraph_get())
+                    for og in others:
+                        if og.oid in hit_names or not bbox_overlap(mover.box, og.box):
+                            continue
+                        if mover.bvh.overlap(og.bvh):
+                            hit_names.add(og.oid)
+                            what = "转" if prop == "spin" else "摆"
+                            report.error(
+                                "motion_overlap", oid,
+                                f"{eff['target']} {what}到 {deg:.0f} 度时穿过 {og.oid}"
+                                + ("（同一个物体里不动的部分，比如网罩或轴，留 0.5 毫米以上间隙）" if og.oid == owner_of(target, manifest_ids) else ""),
+                                other=og.oid, value=deg,
+                            )
+            finally:
+                target.matrix_basis = basis
+                bpy.context.view_layer.update()
 
     result = {
         "manifest": os.path.abspath(opts["manifest"]),

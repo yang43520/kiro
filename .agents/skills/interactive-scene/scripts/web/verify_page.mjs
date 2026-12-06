@@ -124,6 +124,43 @@ if (info.ready) {
       if (consoleErrors.length > errsBefore) error('interact', obj.id, `交互后控制台报错：${consoleErrors.slice(errsBefore).join('；')}`);
     }
 
+    // 有 spin/oscillate 的开关：每个状态都核对真的在转（或真的停了）
+    const motionEffects = t === 'toggle' ? obj.interaction.effects.filter((e) => ['spin', 'oscillate'].includes(e.property)) : [];
+    if (motionEffects.length) {
+      const maxRamp = Math.max(...motionEffects.map((e) => e.ramp_s ?? 1));
+      for (let i = 0; i < obj.interaction.states.length; i++) {
+        const cur = await page.evaluate((id) => window.__scene.state(id), obj.id);
+        const idx = obj.interaction.states.indexOf(cur.state);
+        // 等加速或减速走完（慢机器上一帧最多推进 0.1 秒，所以按状态等，不按固定时间等）
+        try {
+          await page.waitForFunction(
+            (id) => Object.values(window.__scene.state(id).motions || {}).every((m) => m && m.settled),
+            obj.id, { timeout: Math.max(15000, maxRamp * 20000) },
+          );
+        } catch {
+          error('motion', obj.id, `状态 ${cur.state} 下转动一直没稳定下来`);
+        }
+        const a = await page.evaluate((id) => window.__scene.state(id), obj.id);
+        await page.waitForTimeout(400);
+        const b = await page.evaluate((id) => window.__scene.state(id), obj.id);
+        for (const e of motionEffects) {
+          const want = e.values[idx];
+          const ma = a.motions?.[e.target];
+          const mb = b.motions?.[e.target];
+          if (!ma || !mb) {
+            error('motion', obj.id, `${e.target} 没有运动数据，目标不在 GLB 里或名字不对`);
+            continue;
+          }
+          const key = e.property === 'spin' ? 'spinAngle' : 'oscAngle';
+          const moved = Math.abs(mb[key] - ma[key]) > 0.5;
+          if (want > 0 && !moved) error('motion', obj.id, `状态 ${cur.state} 下 ${e.target} 应该在${e.property === 'spin' ? '转' : '摆'}，但没动`);
+          if (want === 0 && moved) error('motion', obj.id, `状态 ${cur.state} 下 ${e.target} 应该停住，但还在动`);
+        }
+        if (i === 1) await shot(`motion_${cur.state}`);
+        await page.evaluate((id) => window.__scene.interact(id), obj.id);
+      }
+    }
+
     // 拿起和推动以后物体不能掉出场景或穿到地下
     if (['pickup', 'push'].includes(t)) {
       const last = states.at(-1);

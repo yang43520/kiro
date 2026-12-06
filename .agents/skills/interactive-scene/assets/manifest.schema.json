@@ -7,7 +7,7 @@
   "required": ["version", "scene", "budget", "objects"],
   "additionalProperties": false,
   "properties": {
-    "version": { "const": "0.1" },
+    "version": { "enum": ["0.1", "0.2"] },
     "scene": {
       "type": "object",
       "required": ["name", "title", "unit", "style"],
@@ -134,8 +134,11 @@
                   "additionalProperties": false,
                   "properties": {
                     "target": { "type": "string", "description": "Blender 物体名，可以是灯光或网格" },
-                    "property": { "enum": ["light_intensity", "emissive_intensity", "visible"] },
-                    "values": { "type": "array", "description": "每个状态一个值。light_intensity 和 emissive_intensity 是倍数，1 就是 Blender 里设的亮度（按打开时的亮度设）；visible 是 true/false" }
+                    "property": { "enum": ["light_intensity", "emissive_intensity", "visible", "spin", "oscillate"] },
+                    "axis": { "$ref": "#/$defs/axis", "description": "spin 和 oscillate 必填：目标物体的 Blender 局部轴，原点要在转轴上" },
+                    "period_s": { "type": "number", "exclusiveMinimum": 0, "description": "oscillate 必填：来回一次几秒" },
+                    "ramp_s": { "type": "number", "minimum": 0, "description": "spin 和 oscillate 可选：从停到满速几秒，默认 1" },
+                    "values": { "type": "array", "description": "每个状态一个值。light_intensity 和 emissive_intensity 是倍数，1 就是 Blender 里设的亮度（按打开时的亮度设）；visible 是 true/false；spin 是转/秒；oscillate 是摆动振幅（度）" }
                   }
                 }
               }

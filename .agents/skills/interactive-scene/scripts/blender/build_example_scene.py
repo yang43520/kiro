@@ -50,7 +50,14 @@ def box(name, lo, hi, parent=None, origin=None):
 def col(owner):
     """给物体建包围盒碰撞体 <id>_col，包住它自己和不在清单里的子网格。"""
     bpy.context.view_layer.update()
-    parts = [owner] + [c for c in owner.children_recursive if c.type == "MESH" and c.name not in MANIFEST]
+    parts, stack = [owner], list(owner.children)
+    while stack:  # 只算自己的网格，遇到清单里的子物体就停（它们有自己的碰撞体）
+        c = stack.pop()
+        if c.name in MANIFEST:
+            continue
+        if c.type == "MESH":
+            parts.append(c)
+        stack.extend(c.children)
     ws = [p.matrix_world @ Vector(c) for p in parts for c in p.bound_box]
     lo = Vector((min(w.x for w in ws), min(w.y for w in ws), min(w.z for w in ws)))
     hi = Vector((max(w.x for w in ws), max(w.y for w in ws), max(w.z for w in ws)))
@@ -102,6 +109,21 @@ chair = box("chair", (-0.22, -0.85, 0.42), (0.22, -0.45, 0.45))
 for i, (x, y) in enumerate([(-0.2, -0.83), (0.2, -0.83), (-0.2, -0.47), (0.2, -0.47)]):
     box(f"chair_leg_{i}", (x - 0.015, y - 0.015, 0.0005), (x + 0.015, y + 0.015, 0.4199), parent=chair)
 col(chair)
+
+# 台扇：底座（toggle 控制扇叶转速）→ 摇头颈（不在清单里，oscillate 绕 z 摆）→ 风扇头（hinge 俯仰）→ 扇叶（spin 绕 y 转）和网罩
+fan = box("desk_fan", (0.33, -0.27, 0.7505), (0.45, -0.15, 0.77))
+neck = box("desk_fan_neck", (0.385, -0.215, 0.7705), (0.395, -0.205, 0.86), parent=fan, origin=(0.39, -0.21, 0.80))
+box("desk_fan_neck_cap", (0.375, -0.22, 0.855), (0.405, -0.20, 0.86), parent=neck)
+col(fan)
+head = box("desk_fan_head", (0.37, -0.205, 0.87), (0.41, -0.165, 0.93), parent=neck, origin=(0.39, -0.21, 0.865))
+blades = box("desk_fan_blades", (0.32, -0.282, 0.893), (0.46, -0.278, 0.907), parent=head, origin=(0.39, -0.28, 0.90))
+box("desk_fan_blade_v", (0.383, -0.282, 0.83), (0.397, -0.278, 0.97), parent=blades)
+for i, (lo_, hi_) in enumerate([((0.30, -0.295, 0.985), (0.48, -0.265, 0.995)), ((0.30, -0.295, 0.805), (0.48, -0.265, 0.815)),
+                                ((0.30, -0.295, 0.815), (0.31, -0.265, 0.985)), ((0.47, -0.295, 0.815), (0.48, -0.265, 0.985))]):
+    box(f"desk_fan_cage_{i}", lo_, hi_, parent=head)
+box("desk_fan_shaft", (0.387, -0.274, 0.897), (0.393, -0.205, 0.903), parent=head)
+col(head)
+box("desk_fan_knob", (0.385, -0.19, 0.9305), (0.395, -0.18, 0.945), parent=head)
 
 # 黄昏斜阳从左后方进来（不在清单里的灯光和相机不算可见网格）
 sun_data = bpy.data.lights.new("sun_dusk", "SUN")

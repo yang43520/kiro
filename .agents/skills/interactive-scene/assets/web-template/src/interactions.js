@@ -157,6 +157,7 @@ export class Interactions {
   }
 
   update(dt) {
+    this.registry.update(dt);
     for (const tw of this.tweens) {
       tw.t = Math.min(1, tw.t + dt / tw.seconds);
       this.registry.applyValue(tw.entry, tw.from + (tw.to - tw.from) * ease(tw.t));

@@ -17,7 +17,7 @@ import sys
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import finish, load_manifest, script_args  # noqa: E402
+from _common import finish, load_manifest, owner_of, script_args  # noqa: E402
 
 
 def main():
@@ -41,7 +41,7 @@ def main():
         written += 1
 
         want_parent = entry.get("parent")
-        have_parent = obj.parent.name if obj.parent else None
+        have_parent = owner_of(obj.parent, set(objects)) if obj.parent else None
         if want_parent != have_parent:
             parent_mismatch.append(f"{oid}: 清单 parent={want_parent}，Blender 里是 {have_parent}")
 

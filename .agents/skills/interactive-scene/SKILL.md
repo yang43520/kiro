@@ -3,7 +3,7 @@ name: interactive-scene
 description: 写实可交互 3D 场景 skill：用 Blender 建模、材质和烘焙，导出 glTF 到 three.js，做成画面里每个看得见的物体都能交互的网页场景。用于"做一个可以交互的……场景""把这个房间/街角/工作台做成网页里能点、能开、能拿的 3D 场景""Blender 场景搬到 three.js 并加交互"。不用于纯动画短片、只出渲染图、或不需要交互的产品转台。Builds a photoreal Blender scene and ships it to three.js where every visible object is interactive, driven by an interaction manifest and verified with scripts and screenshots.
 metadata:
   author: yang43520
-  version: "0.1"
+  version: "0.2"
 ---
 
 # 写实可交互场景（interactive-scene）
@@ -54,6 +54,10 @@ metadata:
 - 画面里每个看得见的网格，要么本身在清单里，要么是清单里某个物体的子物体（跟着父物体动，算父物体的一部分）。`check_scene.py` 会把不属于任何清单物体的可见网格报成错误。
 - 最低一档交互是 `inspect`（悬停高亮，点击显示名称和说明）。远景、墙、地面这类不该动的东西也至少是 `inspect`。
 - 能动的东西按真实世界的方式动：抽屉沿导轨滑、门绕合页转、杯子能拿起放下、灯能开关。别给静物乱加旋转缩放这类不合常理的交互。
+- **交互底线**（0.2 起）：
+  - 会转的东西真的转：风扇扇叶、吊扇、唱片机、转盘用 toggle 的 `spin` 连续转动，风扇摇头用 `oscillate`；不准用一张静态的模糊盘代替转动。转速高时可以在转动的扇叶上叠一层半透明的模糊盘，但扇叶本身必须在转。
+  - 灯都能开关：场景里看得见的每一盏灯都是 toggle（或由 button 控制的 toggle），开灯同时改灯光和灯泡、灯管、灯罩的自发光。
+  - 看得见的柜门、抽屉、门、窗扇、纱窗、盖子都能开合，不能只做 inspect。里面要建出内壁和里面的东西。
 - 多个状态之间的联动写进清单（比如开关 `toggle` 同时改台灯的光和灯罩的自发光），别在网页代码里临时硬写。
 
 ### 2.2 能交互的前提
@@ -115,4 +119,5 @@ Node 脚本的依赖写在 `scripts/web/package.json`，第一次用之前在该
 
 ## 5. 版本记录
 
+- 0.2：toggle 新增 `spin`（连续转动，转/秒）和 `oscillate`（来回摆动，振幅度数），都带加速减速；`check_scene.py` 检查转一圈、摆一遍扫过的空间，`verify_page.mjs` 核对每个档位真的在转或真的停了；父级按最近的清单祖先比，中间可以隔着不在清单里的转轴物体；写进交互底线。示例加了一台有两档和摇头的台扇。
 - 0.1：初版。清单驱动的流程、硬性规则、清单 Schema 和示例、Blender 检查和导出脚本、three.js 模板。各 references 文件是初版要点，后续按实际任务补充。

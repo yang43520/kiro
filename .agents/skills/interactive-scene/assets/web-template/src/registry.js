@@ -73,7 +73,7 @@ export class Registry {
 
     this.prepareToggleTargets();
     for (const entry of this.entries.values()) {
-      if (entry.type === 'toggle') this.applyToggle(entry);
+      if (entry.type === 'toggle') this.applyToggle(entry, true);
     }
   }
 
@@ -112,12 +112,28 @@ export class Registry {
             }
           }
         });
-        this.targets.set(eff.target, { node, lights, materials });
+        this.targets.set(eff.target, { node, lights, materials, restQuaternion: node.quaternion.clone() });
+      }
+    }
+    // 连续运动：spin（一直转，转/秒）和 oscillate（来回摆，振幅度数），按 ramp_s 秒加速和减速
+    this.motions = new Map(); // 目标名 -> { node, rest, spin, osc }
+    for (const entry of this.entries.values()) {
+      if (entry.type !== 'toggle') continue;
+      for (const eff of entry.ix.effects) {
+        if (eff.property !== 'spin' && eff.property !== 'oscillate') continue;
+        const t = this.targets.get(eff.target);
+        if (!t) continue;
+        const m = this.motions.get(eff.target) || { node: t.node, rest: t.restQuaternion, spin: null, osc: null };
+        const common = { axis: axisVector(eff.axis), ramp: eff.ramp_s ?? 1, full: Math.max(...eff.values, 1e-6), current: 0, goal: 0 };
+        if (eff.property === 'spin') m.spin = { ...common, angle: 0 };
+        else m.osc = { ...common, period: eff.period_s, phase: 0 };
+        this.motions.set(eff.target, m);
       }
     }
   }
 
-  applyToggle(entry) {
+  // immediate=true 时直接到位（加载时摆初始状态），否则按 ramp_s 慢慢加速或停下
+  applyToggle(entry, immediate = false) {
     for (const eff of entry.ix.effects) {
       const t = this.targets.get(eff.target);
       if (!t) continue;
@@ -125,7 +141,52 @@ export class Registry {
       if (eff.property === 'light_intensity') for (const l of t.lights) l.light.intensity = l.base * v;
       if (eff.property === 'emissive_intensity') for (const m of t.materials) m.material.emissiveIntensity = m.base * v;
       if (eff.property === 'visible') t.node.visible = Boolean(v);
+      if (eff.property === 'spin' || eff.property === 'oscillate') {
+        const motion = this.motions.get(eff.target);
+        const part = motion && (eff.property === 'spin' ? motion.spin : motion.osc);
+        if (!part) continue;
+        part.goal = v;
+        if (immediate) part.current = v;
+      }
     }
+  }
+
+  // 每帧调用：推进转动和摆动
+  update(dt) {
+    const tmp = new THREE.Quaternion();
+    for (const m of this.motions.values()) {
+      const q = m.rest.clone();
+      for (const part of [m.osc, m.spin]) {
+        if (!part) continue;
+        // 匀加速：ramp 秒从停到最高档，减速一样快
+        const step = part.ramp > 0 ? (part.full / part.ramp) * dt : Infinity;
+        const diff = part.goal - part.current;
+        part.current += Math.sign(diff) * Math.min(Math.abs(diff), step);
+      }
+      if (m.osc) {
+        // 振幅变小时相位照走，摆动会平滑地收回到中间
+        m.osc.phase += (dt / m.osc.period) * Math.PI * 2;
+        const deg = m.osc.current * Math.sin(m.osc.phase);
+        q.multiply(tmp.setFromAxisAngle(m.osc.axis, THREE.MathUtils.degToRad(deg)));
+      }
+      if (m.spin) {
+        m.spin.angle = (m.spin.angle + m.spin.current * 360 * dt) % 360;
+        q.multiply(tmp.setFromAxisAngle(m.spin.axis, THREE.MathUtils.degToRad(m.spin.angle)));
+      }
+      m.node.quaternion.copy(q);
+    }
+  }
+
+  motionState(target) {
+    const m = this.motions.get(target);
+    if (!m) return null;
+    return {
+      settled: [m.spin, m.osc].every((x) => !x || Math.abs(x.current - x.goal) < 1e-3),
+      spinSpeed: m.spin ? Number(m.spin.current.toFixed(3)) : null,
+      spinAngle: m.spin ? Number(m.spin.angle.toFixed(2)) : null,
+      oscAmplitude: m.osc ? Number(m.osc.current.toFixed(2)) : null,
+      oscAngle: m.osc ? Number((m.osc.current * Math.sin(m.osc.phase)).toFixed(2)) : null,
+    };
   }
 
   // 把 hinge/slide/rotate/button 摆到某个值（度或米）
@@ -153,6 +214,14 @@ export class Registry {
       state: entry.type === 'toggle' ? entry.ix.states[entry.stateIndex] : undefined,
       held: entry.held,
       worldPosition: p.toArray().map((n) => Number(n.toFixed(4))),
+      motions:
+        entry.type === 'toggle'
+          ? Object.fromEntries(
+              entry.ix.effects
+                .filter((e) => e.property === 'spin' || e.property === 'oscillate')
+                .map((e) => [e.target, this.motionState(e.target)]),
+            )
+          : undefined,
     };
   }
 }

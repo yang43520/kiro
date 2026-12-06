@@ -6,7 +6,7 @@
 
 | 字段 | 写什么 |
 |---|---|
-| `version` | 固定 `"0.1"` |
+| `version` | `"0.2"`（0.1 的旧清单也能用，但不能写 spin 和 oscillate） |
 | `scene.name` | 场景代号，小写字母、数字、下划线 |
 | `scene.title` | 中文标题 |
 | `scene.unit` | 固定 `"m"` |
@@ -53,6 +53,19 @@
 - `light_intensity`：倍数，1 就是 Blender 里设的亮度。所以 Blender 里要按**打开时**的亮度打光。
 - `emissive_intensity`：倍数，1 就是 Blender 里设的自发光强度。
 - `visible`：`true` 或 `false`。
+- `spin`（0.2）：连续转动，`values` 是每个状态的转速（转/秒，0 是停）。必填 `axis`（目标物体的 Blender 局部轴，目标原点放在转轴上），可选 `ramp_s`（从停到最高档几秒，默认 1，减速一样快）。用在风扇扇叶、吊扇、唱片机转盘、地球仪自转。
+- `oscillate`（0.2）：来回摆动，`values` 是每个状态的振幅（度，0 是不摆，最大 90）。必填 `axis` 和 `period_s`（来回一次几秒），可选 `ramp_s`。用在风扇摇头、挂钟钟摆、摇椅。
+
+`spin` 和 `oscillate` 的目标一般是**不在清单里的子物体**（扇叶、摇头颈、钟摆），它自己不能再有 hinge、slide 这类交互，否则两种运动会打架。同一个目标的同一种运动只能由一个开关控制。转速参考：台扇和落地扇一档 4–5 转/秒、三档 8–10 转/秒，吊扇 2–4 转/秒，唱片机 33 转是 0.55 转/秒；超过 30 转/秒画面上会出现倒转的错觉。
+
+例子：落地扇底座的琴键开关有四个状态，摇头钮单独一个开关：
+
+```json
+{ "id": "floor_fan", "interaction": { "type": "toggle", "states": ["off", "1", "2", "3"], "initial": "2",
+  "effects": [{ "target": "fan_blades", "property": "spin", "axis": "y", "values": [0, 5, 7, 9], "ramp_s": 2 }] } }
+{ "id": "floor_fan_swing_knob", "parent": "floor_fan_head", "interaction": { "type": "toggle", "states": ["fixed", "swing"], "initial": "swing",
+  "effects": [{ "target": "fan_neck", "property": "oscillate", "axis": "z", "values": [0, 40], "period_s": 8, "ramp_s": 1.5 }] } }
+```
 
 ## 四、写清单的规矩
 
@@ -65,6 +78,6 @@
 
    `id｜名称｜层次｜交互｜活动范围｜接触和间隙｜碰撞体`
 
-## 五、以后可能补的类型（0.1 还没有）
+## 五、以后可能补的类型（0.2 还没有）
 
-拖拽连续调节（现在 hinge 和 slide 是点击开合）、布料（窗帘被拨开）、液体（倒水）、多物体组合动作（钥匙插进锁）。遇到这类需求先告诉用户 0.1 不支持，给出近似做法。
+拖拽连续调节（现在 hinge 和 slide 是点击开合）、布料（窗帘被拨开）、液体（倒水）、多物体组合动作（钥匙插进锁）、视频纹理（电视放节目）、声音。遇到这类需求先告诉用户 0.2 不支持，给出近似做法。

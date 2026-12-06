@@ -131,6 +131,36 @@ def check_guide(path, errors, warnings):
                 errors.append(f"{oid}: {t} 的碰撞体要用盒子、胶囊或凸包")
             if p not in NONE_WORDS:
                 errors.append(f"{oid}: {t} 的物体会被拿走，不能有父物体")
+    # 交互底线（1.1）
+    def itype(r):
+        m = re.match(r"^`?([a-z]+)`?", r[4])
+        return m.group(1) if m else ""
+
+    has_light = False
+    for oid, r in ids.items():
+        name, rng, t = r[1], r[5], itype(r)
+        # 1. 看得见的柜门、抽屉、门、窗扇、纱窗、盖子、碟仓、页都能开合
+        if re.search(r"(门|抽屉|盖|窗扇|纱窗|碟仓|页)", name) and not re.search(r"(框|罩|门口|门外)", name) and t == "inspect":
+            errors.append(f"{oid}（{name}）: 看得见的门、抽屉、窗扇、纱窗、盖子都要能开合，不能是 inspect")
+        # 2. 灯都能开
+        if name.endswith("灯") and t != "toggle":
+            errors.append(f"{oid}（{name}）: 灯要能开关，交互用 toggle")
+        if t == "toggle" and "灯" in name:
+            has_light = True  # 电视屏幕的光不算灯
+        # 3. 会转的东西真的转
+        if re.search(r"(风扇|台扇|落地扇|吊扇|排气扇|唱片机|电唱机|转盘)$", name):
+            if t != "toggle" or not re.search(r"\d+(\.\d+)?\s*转/秒", rng):
+                errors.append(f"{oid}（{name}）: 会转的东西要用 toggle 加连续转动，活动范围里写每档几转/秒")
+        if "模糊盘" in rng and not re.search(r"转/秒", rng):
+            errors.append(f"{oid}（{name}）: 不能只切换模糊盘假装在转，要写连续转动的转速")
+    if ids and not has_light:
+        errors.append("场景里至少要有一盏能开的灯（名称里带'灯'的 toggle，比如日光灯、台灯、吊灯）；电视屏幕的光不算")
+    for oid, r in ids.items():
+        if itype(r) == "inspect" and re.search(r"柜$", r[1]):
+            kids = [k for k, kr in ids.items() if kr[3].strip("` ") == oid and itype(kr) in {"hinge", "slide"}]
+            if not kids:
+                errors.append(f"{oid}（{r[1]}）: 柜子要有能开的门或能拉的抽屉，单独列进总表")
+
     if 0 < len(ids) < 8:
         warnings.append(f"物体总表只有 {len(ids)} 条，确认画面里看得见的东西都列进去了")
     movable = sum(1 for r in ids.values() if not r[4].startswith(("inspect", "`inspect")))

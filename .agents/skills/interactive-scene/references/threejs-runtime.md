@@ -26,6 +26,7 @@ cd web && python3 -m http.server 8000
 3. toggle 的目标：记下灯光和自发光的原始亮度作为倍数 1；目标网格的材质单独复制，免得共用材质的别的物体跟着亮。然后按 `initial` 摆好初始状态。
 4. 物理：pickup、push 是动态刚体；其他带碰撞体的是运动学刚体，每步跟着模型走（抽屉拉出来，碰撞体也跟着出来）。
 5. 有名为 `cam_main` 的相机就用它的位置，否则用 `config.camera`。
+6. toggle 的 `spin`、`oscillate` 目标记下初始朝向；每帧在 `registry.update(dt)` 里按当前转速推进角度，再叠到初始朝向上（先摆再转）。转速按 `ramp_s` 匀加速、匀减速。
 
 ## 三、轴的换算
 
@@ -56,7 +57,7 @@ cd web && python3 -m http.server 8000
 | `unowned` | 不属于任何物体的可见网格 |
 | `errors` | 加载和运行时的错误 |
 | `interact(id)` | 做一次标准动作，返回动作后的状态 |
-| `state(id)` | 当前状态：值、开关状态、世界坐标 |
+| `state(id)` | 当前状态：值、开关状态、世界坐标；toggle 还有 `motions`（每个转动目标的转速、角度、振幅、是否已经稳定） |
 | `focus(id)` | 镜头对准某个物体 |
 | `stats()` | 帧率、draw call、三角面、贴图和几何体数量 |
 | `bodies()` | 物理刚体一览，排查掉落、飞出时用 |

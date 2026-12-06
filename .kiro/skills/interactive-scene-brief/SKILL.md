@@ -3,8 +3,8 @@ name: interactive-scene-brief
 description: 写实可交互场景的创意 skill。用户给出创意思路后，先给几个创意方向，选定后输出两个文件：《项目指引》（场景、物体、交互、造型、材质、光线、防穿模、验收都写清楚）和交给 Codex 的《提示词》。Codex 再用 interactive-scene skill 在 Blender 里建模、导出到 three.js，做成画面里每个物体都能交互的网页场景。用于"我想做一个可以交互的……场景""用 Blender 加 three.js 做一个能点能开的……""给 Codex 写一个可交互场景的提示词"。Turns an interactive-scene idea into a project guide plus a Codex prompt.
 metadata:
   author: yang43520
-  version: "1.0"
-  pairs_with: "interactive-scene 0.1（Codex 端，.agents/skills/interactive-scene）"
+  version: "1.1"
+  pairs_with: "interactive-scene 0.2（Codex 端，.agents/skills/interactive-scene）"
 ---
 
 # 写实可交互场景创意（interactive-scene-brief）
@@ -61,14 +61,23 @@ python .kiro/skills/interactive-scene-brief/scripts/check_brief.py "<标题>/<�
 
 ## 3. 写文件时的硬规则
 
+**交互底线（1.1 起，检查脚本强制）**，少一条都不能交付：
+
+1. **会转的东西真的转**：风扇扇叶、吊扇、唱片机转盘这类东西，用 toggle 加连续转动（spin）写清每个档位几转每秒、加速几秒；风扇能摇头的写摇头（oscillate）的角度和周期。不准用"切换成模糊盘"代替转动。
+2. **灯都能开**：画面里每一盏灯都能开关，场景里至少有一盏能开的灯，并写清它的开关在哪（灯本身、墙上开关、拉线开关）。开灯时灯光、灯泡或灯管、灯罩一起亮。
+3. **看得见的柜门、抽屉、门、窗扇、纱窗、盖子都能开合**：不能只做 inspect。柜子本身是 inspect 时，它至少要有一扇能开的门或一个能拉的抽屉，打开后里面有内壁和东西。
+
+其他硬规则：
+
 - **所见之物都可交互**：项目指引的物体总表要覆盖分层清单里的每一样东西。墙、地面、窗外远景至少是 inspect（悬停显示名字，点击显示说明），每一条都写说明文字。
 - **交互合乎现实**：抽屉沿导轨滑、门绕合页转、杯子能拿起放下、灯能开关。不给静物乱加旋转和缩放。
 - **能动的物体写清活动范围和接触**：转多少度、拉多远，和谁接触、留多少安全距离、扫过的空间里不能有什么。
-- **交互类型只用 Codex 端支持的八种**：inspect、hinge、slide、rotate、toggle、button、pickup、push。想要的交互不在里面（拖拽连续调节、倒水、布料拨开、触发动画、声音）时，写成"0.1 先用某某近似，以后补"，别让 Codex 自己发明。
+- **交互类型只用 Codex 端支持的八种**：inspect、hinge、slide、rotate、toggle、button、pickup、push。toggle 能改灯光、自发光、显示隐藏，还能控制连续转动（spin）和来回摆动（oscillate）。想要的交互不在里面（拖拽连续调节、倒水、布料拨开、电视放视频、声音）时，写成"0.2 先用某某近似，以后补"，别让 Codex 自己发明。
 - **物体 id** 用小写英文加下划线，和中文名一起写进总表，Codex 直接拿去当 Blender 物体名。
 - **数字口语化**：尺寸取整到厘米或毫米，角度取整到 5 度，不写坐标、三位小数、色值。但交互范围、安全距离、质量这些 Codex 要照做的数一定写出来。**专业术语照原样写**（倒角修改器、加权法线、次表面散射、体积散射、光照贴图、AgX、三分法、色彩脚本等），不改成大白话。
 - **只写设计，不写 Codex 端已经规定的做法**：命名规则、导出设置、压缩参数、检查脚本怎么用，都在 Codex 的 skill 里，提示词只点名要跑哪些检查。
 
 ## 4. 版本记录
 
+- 1.1：加交互底线三条（会转的真的转、灯都能开、看得见的柜门抽屉门窗盖子都能开合），`check_brief.py` 强制检查；配合 Codex 端 0.2 的 spin 和 oscillate。
 - 1.0：初版。两步流程（创意方向、两个文件），项目指引模板、质量规则、交互设计、提示词模板、示例和检查脚本。配合 Codex 端 interactive-scene 0.1。

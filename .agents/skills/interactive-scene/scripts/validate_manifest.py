@@ -13,7 +13,8 @@ AXES = {"x", "y", "z", "-x", "-y", "-z"}
 TYPES = {"inspect", "hinge", "slide", "rotate", "toggle", "button", "pickup", "push"}
 LAYERS = {"near", "mid", "far"}
 COLLIDERS = {"box", "capsule", "convex", "mesh", "none"}
-EFFECT_PROPS = {"light_intensity", "emissive_intensity", "visible"}
+EFFECT_PROPS = {"light_intensity", "emissive_intensity", "visible", "spin", "oscillate"}
+MOTION_PROPS = {"spin", "oscillate"}
 DYNAMIC = {"pickup", "push"}
 
 
@@ -30,8 +31,8 @@ def check_range(errors, where, value, name):
 def validate(data):
     errors, warnings = [], []
 
-    if data.get("version") != "0.1":
-        errors.append('version 必须是 "0.1"')
+    if data.get("version") not in {"0.1", "0.2"}:
+        errors.append('version 必须是 "0.2"（"0.1" 的旧清单也能用）')
 
     scene = data.get("scene") or {}
     if not ID_RE.match(str(scene.get("name", ""))):
@@ -70,6 +71,7 @@ def validate(data):
             continue
         ids[oid] = obj
 
+    motion_targets = {}
     for oid, obj in ids.items():
         where = oid
         if not obj.get("label"):
@@ -128,6 +130,11 @@ def validate(data):
                     ew = f"{where}.effects[{j}]"
                     if not eff.get("target"):
                         errors.append(f"{ew}: 缺少 target")
+                    if eff.get("property") in MOTION_PROPS:
+                        key = (eff.get("target"), eff.get("property"))
+                        if key in motion_targets and motion_targets[key] != oid:
+                            errors.append(f"{ew}: {eff.get('target')} 的 {eff.get('property')} 已经被 {motion_targets[key]} 控制，同一种运动只能有一个开关")
+                        motion_targets[key] = oid
                     if eff.get("property") not in EFFECT_PROPS:
                         errors.append(f"{ew}: property 必须是 {sorted(EFFECT_PROPS)} 之一")
                     values = eff.get("values")
@@ -136,6 +143,24 @@ def validate(data):
                     elif eff.get("property") == "visible":
                         if not all(isinstance(v, bool) for v in values):
                             errors.append(f"{ew}: visible 的 values 只能是 true 或 false")
+                    elif eff.get("property") in MOTION_PROPS:
+                        prop = eff["property"]
+                        if eff.get("axis") not in AXES:
+                            errors.append(f"{ew}: {prop} 需要 axis（目标物体的 Blender 局部轴）")
+                        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 for v in values):
+                            errors.append(f"{ew}: {prop} 的 values 必须是不小于 0 的数字（spin 是转/秒，oscillate 是振幅度数）")
+                        elif prop == "spin" and max(values) > 30:
+                            warnings.append(f"{ew}: 转速超过 30 转/秒，画面上会出现倒转的错觉，高档位配合模糊盘")
+                        elif prop == "oscillate" and max(values) > 90:
+                            errors.append(f"{ew}: 摆动振幅不能超过 90 度")
+                        if prop == "oscillate" and not (isinstance(eff.get("period_s"), (int, float)) and eff["period_s"] > 0):
+                            errors.append(f"{ew}: oscillate 需要 period_s（来回一次几秒）")
+                        ramp = eff.get("ramp_s", 1)
+                        if not isinstance(ramp, (int, float)) or ramp < 0:
+                            errors.append(f"{ew}: ramp_s 必须是不小于 0 的秒数")
+                        tgt = eff.get("target")
+                        if tgt in ids and (ids[tgt].get("interaction") or {}).get("type") in {"hinge", "slide", "rotate", "button", "pickup", "push"}:
+                            errors.append(f"{ew}: {prop} 的目标 {tgt} 自己也有会动的交互，两种运动会打架；转动部分单独做成子网格")
                     elif not all(isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 for v in values):
                         errors.append(f"{ew}: 亮度的 values 是倍数（1 = Blender 里设的亮度），必须是不小于 0 的数字")
         elif t == "button":
