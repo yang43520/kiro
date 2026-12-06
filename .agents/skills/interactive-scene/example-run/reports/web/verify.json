@@ -1,0 +1,619 @@
+{
+  "url": "http://127.0.0.1:34685/",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "viewport": "1920x1080",
+  "idle_stats": {
+    "fps": 4,
+    "drawCalls": 32,
+    "triangles": 384,
+    "textures": 5,
+    "geometries": 21
+  },
+  "after_stats": {
+    "fps": 6,
+    "drawCalls": 22,
+    "triangles": 264,
+    "textures": 5,
+    "geometries": 21
+  },
+  "console_errors": [],
+  "errors": 0,
+  "warnings": 1,
+  "items": [
+    {
+      "level": "warning",
+      "kind": "fps",
+      "object": null,
+      "message": "静置帧率 4，目标 60（软件渲染，帧率不代表真显卡）"
+    }
+  ],
+  "objects": [
+    {
+      "id": "room_floor",
+      "type": "inspect",
+      "before": {
+        "id": "room_floor",
+        "type": "inspect",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          0,
+          -0.01,
+          0
+        ]
+      },
+      "states": [
+        {
+          "id": "room_floor",
+          "type": "inspect",
+          "value": 0,
+          "held": false,
+          "worldPosition": [
+            0,
+            -0.01,
+            0
+          ]
+        }
+      ],
+      "screenshots": [
+        "room_floor_0.png",
+        "room_floor_1.png"
+      ]
+    },
+    {
+      "id": "room_wall",
+      "type": "inspect",
+      "before": {
+        "id": "room_wall",
+        "type": "inspect",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          0,
+          1.3,
+          -1
+        ]
+      },
+      "states": [
+        {
+          "id": "room_wall",
+          "type": "inspect",
+          "value": 0,
+          "held": false,
+          "worldPosition": [
+            0,
+            1.3,
+            -1
+          ]
+        }
+      ],
+      "screenshots": [
+        "room_wall_0.png",
+        "room_wall_1.png"
+      ]
+    },
+    {
+      "id": "window_frame",
+      "type": "inspect",
+      "before": {
+        "id": "window_frame",
+        "type": "inspect",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          0,
+          1.5,
+          -0.935
+        ]
+      },
+      "states": [
+        {
+          "id": "window_frame",
+          "type": "inspect",
+          "value": 0,
+          "held": false,
+          "worldPosition": [
+            0,
+            1.5,
+            -0.935
+          ]
+        }
+      ],
+      "screenshots": [
+        "window_frame_0.png",
+        "window_frame_1.png"
+      ]
+    },
+    {
+      "id": "window_sash",
+      "type": "hinge",
+      "before": {
+        "id": "window_sash",
+        "type": "hinge",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          -0.48,
+          1.5,
+          -0.91
+        ]
+      },
+      "states": [
+        {
+          "id": "window_sash",
+          "type": "hinge",
+          "value": 75,
+          "held": false,
+          "worldPosition": [
+            -0.48,
+            1.5,
+            -0.91
+          ]
+        },
+        {
+          "id": "window_sash",
+          "type": "hinge",
+          "value": 0,
+          "held": false,
+          "worldPosition": [
+            -0.48,
+            1.5,
+            -0.91
+          ]
+        }
+      ],
+      "screenshots": [
+        "window_sash_0.png",
+        "window_sash_1.png",
+        "window_sash_2.png"
+      ]
+    },
+    {
+      "id": "desk",
+      "type": "inspect",
+      "before": {
+        "id": "desk",
+        "type": "inspect",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          0,
+          0.735,
+          0
+        ]
+      },
+      "states": [
+        {
+          "id": "desk",
+          "type": "inspect",
+          "value": 0,
+          "held": false,
+          "worldPosition": [
+            0,
+            0.735,
+            0
+          ]
+        }
+      ],
+      "screenshots": [
+        "desk_0.png",
+        "desk_1.png"
+      ]
+    },
+    {
+      "id": "desk_drawer_l",
+      "type": "slide",
+      "before": {
+        "id": "desk_drawer_l",
+        "type": "slide",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          -0.275,
+          0.6475,
+          0.025
+        ]
+      },
+      "states": [
+        {
+          "id": "desk_drawer_l",
+          "type": "slide",
+          "value": 0.3,
+          "held": false,
+          "worldPosition": [
+            -0.275,
+            0.6475,
+            0.325
+          ]
+        },
+        {
+          "id": "desk_drawer_l",
+          "type": "slide",
+          "value": 0,
+          "held": false,
+          "worldPosition": [
+            -0.275,
+            0.6475,
+            0.025
+          ]
+        }
+      ],
+      "screenshots": [
+        "desk_drawer_l_0.png",
+        "desk_drawer_l_1.png",
+        "desk_drawer_l_2.png"
+      ]
+    },
+    {
+      "id": "desk_drawer_r",
+      "type": "slide",
+      "before": {
+        "id": "desk_drawer_r",
+        "type": "slide",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          0.275,
+          0.6475,
+          0.025
+        ]
+      },
+      "states": [
+        {
+          "id": "desk_drawer_r",
+          "type": "slide",
+          "value": 0.3,
+          "held": false,
+          "worldPosition": [
+            0.275,
+            0.6475,
+            0.325
+          ]
+        },
+        {
+          "id": "desk_drawer_r",
+          "type": "slide",
+          "value": 0,
+          "held": false,
+          "worldPosition": [
+            0.275,
+            0.6475,
+            0.025
+          ]
+        }
+      ],
+      "screenshots": [
+        "desk_drawer_r_0.png",
+        "desk_drawer_r_1.png",
+        "desk_drawer_r_2.png"
+      ]
+    },
+    {
+      "id": "desk_lamp",
+      "type": "toggle",
+      "before": {
+        "id": "desk_lamp",
+        "type": "toggle",
+        "value": 0,
+        "state": "off",
+        "held": false,
+        "worldPosition": [
+          0.4,
+          0.7602,
+          -0.1
+        ]
+      },
+      "states": [
+        {
+          "id": "desk_lamp",
+          "type": "toggle",
+          "value": 0,
+          "state": "on",
+          "held": false,
+          "worldPosition": [
+            0.4,
+            0.7602,
+            -0.1
+          ]
+        },
+        {
+          "id": "desk_lamp",
+          "type": "toggle",
+          "value": 0,
+          "state": "off",
+          "held": false,
+          "worldPosition": [
+            0.4,
+            0.7602,
+            -0.1
+          ]
+        }
+      ],
+      "screenshots": [
+        "desk_lamp_0.png",
+        "desk_lamp_1.png",
+        "desk_lamp_2.png"
+      ]
+    },
+    {
+      "id": "desk_lamp_arm",
+      "type": "hinge",
+      "before": {
+        "id": "desk_lamp_arm",
+        "type": "hinge",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          0.4,
+          0.785,
+          -0.1
+        ]
+      },
+      "states": [
+        {
+          "id": "desk_lamp_arm",
+          "type": "hinge",
+          "value": 45,
+          "held": false,
+          "worldPosition": [
+            0.4,
+            0.785,
+            -0.1
+          ]
+        },
+        {
+          "id": "desk_lamp_arm",
+          "type": "hinge",
+          "value": 0,
+          "held": false,
+          "worldPosition": [
+            0.4,
+            0.785,
+            -0.1
+          ]
+        }
+      ],
+      "screenshots": [
+        "desk_lamp_arm_0.png",
+        "desk_lamp_arm_1.png",
+        "desk_lamp_arm_2.png"
+      ]
+    },
+    {
+      "id": "mug",
+      "type": "pickup",
+      "before": {
+        "id": "mug",
+        "type": "pickup",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          -0.2,
+          0.7996,
+          0.1
+        ]
+      },
+      "states": [
+        {
+          "id": "mug",
+          "type": "pickup",
+          "value": 0,
+          "held": false,
+          "worldPosition": [
+            -0.099,
+            0.799,
+            0.0993
+          ]
+        }
+      ],
+      "screenshots": [
+        "mug_0.png",
+        "mug_1.png"
+      ]
+    },
+    {
+      "id": "book_red",
+      "type": "pickup",
+      "before": {
+        "id": "book_red",
+        "type": "pickup",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          0,
+          0.7696,
+          -0.125
+        ]
+      },
+      "states": [
+        {
+          "id": "book_red",
+          "type": "pickup",
+          "value": 0,
+          "held": false,
+          "worldPosition": [
+            0.1004,
+            0.7679,
+            -0.1251
+          ]
+        }
+      ],
+      "screenshots": [
+        "book_red_0.png",
+        "book_red_1.png"
+      ]
+    },
+    {
+      "id": "notebook",
+      "type": "inspect",
+      "before": {
+        "id": "notebook",
+        "type": "inspect",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          0.18,
+          0.7535,
+          0.175
+        ]
+      },
+      "states": [
+        {
+          "id": "notebook",
+          "type": "inspect",
+          "value": 0,
+          "held": false,
+          "worldPosition": [
+            0.18,
+            0.7535,
+            0.175
+          ]
+        }
+      ],
+      "screenshots": [
+        "notebook_0.png",
+        "notebook_1.png"
+      ]
+    },
+    {
+      "id": "notebook_cover",
+      "type": "hinge",
+      "before": {
+        "id": "notebook_cover",
+        "type": "hinge",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          0.1,
+          0.7585,
+          0.175
+        ]
+      },
+      "states": [
+        {
+          "id": "notebook_cover",
+          "type": "hinge",
+          "value": 175,
+          "held": false,
+          "worldPosition": [
+            0.1,
+            0.7585,
+            0.175
+          ]
+        },
+        {
+          "id": "notebook_cover",
+          "type": "hinge",
+          "value": 0,
+          "held": false,
+          "worldPosition": [
+            0.1,
+            0.7585,
+            0.175
+          ]
+        }
+      ],
+      "screenshots": [
+        "notebook_cover_0.png",
+        "notebook_cover_1.png",
+        "notebook_cover_2.png"
+      ]
+    },
+    {
+      "id": "radio",
+      "type": "inspect",
+      "before": {
+        "id": "radio",
+        "type": "inspect",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          -0.45,
+          0.8503,
+          -0.15
+        ]
+      },
+      "states": [
+        {
+          "id": "radio",
+          "type": "inspect",
+          "value": 0,
+          "held": false,
+          "worldPosition": [
+            -0.45,
+            0.8503,
+            -0.15
+          ]
+        }
+      ],
+      "screenshots": [
+        "radio_0.png",
+        "radio_1.png"
+      ]
+    },
+    {
+      "id": "radio_knob",
+      "type": "rotate",
+      "before": {
+        "id": "radio_knob",
+        "type": "rotate",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          -0.45,
+          0.85,
+          -0.0397
+        ]
+      },
+      "states": [
+        {
+          "id": "radio_knob",
+          "type": "rotate",
+          "value": 33.75,
+          "held": false,
+          "worldPosition": [
+            -0.45,
+            0.85,
+            -0.0397
+          ]
+        }
+      ],
+      "screenshots": [
+        "radio_knob_0.png",
+        "radio_knob_1.png"
+      ]
+    },
+    {
+      "id": "chair",
+      "type": "push",
+      "before": {
+        "id": "chair",
+        "type": "push",
+        "value": 0,
+        "held": false,
+        "worldPosition": [
+          0,
+          0.4343,
+          0.65
+        ]
+      },
+      "states": [
+        {
+          "id": "chair",
+          "type": "push",
+          "value": 0,
+          "held": false,
+          "worldPosition": [
+            -0.1135,
+            0.4342,
+            0.5003
+          ]
+        }
+      ],
+      "screenshots": [
+        "chair_0.png",
+        "chair_1.png"
+      ]
+    }
+  ]
+}

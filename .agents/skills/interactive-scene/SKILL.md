@@ -109,6 +109,8 @@ metadata:
 | `scripts/web/check_glb.mjs` | `node scripts/web/check_glb.mjs web/public/scene.glb scene.manifest.json` | 核对 GLB 里每个清单物体都在、带 `ix` 数据，统计三角面和贴图 |
 | `scripts/web/verify_page.mjs` | `node scripts/web/verify_page.mjs http://localhost:5173 scene.manifest.json reports/web` | 用 Playwright 打开页面，截图，逐项触发交互，记录控制台报错和帧率 |
 
+**本机试跑示例**：`python scripts/run_example.py`（可加 `--blender <路径>`、`--skip-web`、`--no-verify`、`--serve`）会用 `scripts/blender/build_example_scene.py` 搭灰模书桌，再把上表的脚本按顺序全跑一遍，结果在 `example-run/`。第一次用这个 skill，或者改过脚本以后，先跑它确认环境没问题。
+
 Node 脚本的依赖写在 `scripts/web/package.json`，第一次用之前在该目录跑 `npm install`；`verify_page.mjs` 还需要 `npx playwright install chromium`。Blender 脚本按 Blender 5.0 写，`blender` 不在 PATH 上时用完整路径。
 
 ## 5. 版本记录

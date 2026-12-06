@@ -17,7 +17,7 @@ blender -b blender/scene.blend --python scripts/blender/export_glb.py -- web/pub
 | Apply Modifiers（`export_apply`） | 开 | 倒角修改器、加权法线等烘进网格 |
 | +Y Up | 开 | glTF 标准；Blender 的 (x, y, z) 变成 (x, z, -y)，模板会换算清单里的轴 |
 | Punctual Lights、Cameras | 开 | 灯光和 `cam_main` 带到网页 |
-| Lighting Mode | Standard | 灯光亮度按物理单位换算 |
+| Lighting Mode | Unitless（`COMPAT`） | 太阳 3 W/m² 导出成 3，和 three.js 环境光量级一致。Standard 会导出成 2049 勒克斯，实测示例整个画面过曝成白色 |
 | Tangents | 开 | 法线贴图在网页里方向正确 |
 | 只导出可见物体 | 关 | 碰撞体 `<id>_col` 要一起导出，网页里再隐藏 |
 | Draco | 关 | 统一交给 gltf-transform |

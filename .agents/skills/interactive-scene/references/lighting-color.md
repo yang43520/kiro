@@ -22,7 +22,7 @@
 
 - 太阳和窗光用 Directional 或 Spot，开阴影，阴影贴图 2048，调 bias 和 normalBias 去掉阴影条纹。模板已经给方向光和聚光开了阴影。
 - 室内补光不要多：每多一盏开阴影的实时光，帧率就掉一截。补光用环境贴图代替。
-- Blender 的灯光导出成 KHR_lights_punctual，亮度单位导出器会换算（导出设置里的光照模式选 Standard）。导出后的亮度在网页里和 Blender 对比，不对就用 `config.exposure` 统一调，别逐盏改。
+- Blender 的灯光导出成 KHR_lights_punctual，导出脚本用 Unitless 模式（太阳 3 W/m² 导出成 3）。Standard 模式按物理单位导出（太阳 3 W/m² 变成 2049 勒克斯），那样要把网页曝光压到很低，环境光也要跟着换算，不推荐。导出后的亮度在网页里和 Blender 对比，不对就用 `config.exposure` 统一调，别逐盏改。
 - 环境贴图用和 Blender 世界光同一张 HDRI。没有 HDRI 时模板用 RoomEnvironment 顶着，只能用来测试。
 
 ## 三、色彩统一

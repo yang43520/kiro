@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>可交互场景</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color: #eee; font: 14px/1.5 system-ui, sans-serif; }
+      canvas { display: block; }
+      #tip { position: fixed; pointer-events: none; padding: 2px 8px; border-radius: 4px; background: rgba(0,0,0,.65); display: none; }
+      #info { position: fixed; left: 16px; bottom: 16px; max-width: 360px; padding: 10px 14px; border-radius: 6px; background: rgba(0,0,0,.6); display: none; }
+      #info h3 { margin: 0 0 4px; font-size: 15px; }
+      #loading { position: fixed; inset: 0; display: grid; place-items: center; }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+          "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/+esm"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="loading">加载中…</div>
+    <div id="tip"></div>
+    <div id="info"><h3></h3><p></p></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

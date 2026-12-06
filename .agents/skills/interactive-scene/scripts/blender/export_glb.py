@@ -7,7 +7,8 @@
   - 导出自定义属性（extras），网页里是 userData.ix
   - 应用修改器（倒角修改器、加权法线等在导出时烘进网格）
   - +Y 朝上（Blender 的 x, y, z 变成 glTF 的 x, z, -y）
-  - 导出灯光（KHR_lights_punctual）和相机，单位换算按标准
+  - 导出灯光（KHR_lights_punctual）和相机。灯光用 Unitless 模式：太阳 3 W/m² 导出成 3，
+    和 three.js 环境光的量级一致；Standard 模式会导出成 2049 勒克斯，不调曝光整个画面都是白的
   - 导出全部物体，包括隐藏的碰撞体 <id>_col，网页里再隐藏
   - 不在这里做 Draco 压缩，统一用 gltf-transform 处理
 """
@@ -42,7 +43,7 @@ def main():
             export_yup=True,
             export_lights=True,
             export_cameras=True,
-            export_import_convert_lighting_mode="SPEC",
+            export_import_convert_lighting_mode="COMPAT",
             export_tangents=True,
             export_attributes=True,
             use_visible=False,
