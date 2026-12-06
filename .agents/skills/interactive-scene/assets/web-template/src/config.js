@@ -23,6 +23,9 @@ export const config = {
     maxPolarAngle: Math.PI * 0.49,
   },
 
+  // 物理：重力是 three.js 坐标（Y 朝上）。地球 [0, -9.81, 0]，月球 [0, -1.62, 0]，火星 [0, -3.71, 0]
+  physics: { gravity: [0, -9.81, 0] },
+
   // 交互
   animSeconds: 0.6,
   holdLift: 0.08,

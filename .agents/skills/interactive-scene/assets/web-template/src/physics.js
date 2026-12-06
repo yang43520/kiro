@@ -9,14 +9,15 @@ const _q = new THREE.Quaternion();
 const _s = new THREE.Vector3();
 
 export class Physics {
-  static async create(registry) {
+  // gravity 是 three.js 坐标（Y 朝上），米每二次方秒：地球 [0, -9.81, 0]，月球 [0, -1.62, 0]，失重 [0, 0, 0]
+  static async create(registry, gravity = [0, -9.81, 0]) {
     await RAPIER.init();
-    return new Physics(registry);
+    return new Physics(registry, gravity);
   }
 
-  constructor(registry) {
+  constructor(registry, gravity = [0, -9.81, 0]) {
     this.registry = registry;
-    this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    this.world = new RAPIER.World({ x: gravity[0], y: gravity[1], z: gravity[2] });
     this.bodies = new Map(); // id -> { body, entry, dynamic }
     this.accumulator = 0;
     this.registry.root.updateMatrixWorld(true);

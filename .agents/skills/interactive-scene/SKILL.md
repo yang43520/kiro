@@ -121,6 +121,6 @@ Node 脚本的依赖写在 `scripts/web/package.json`，第一次用之前在该
 
 ## 5. 版本记录
 
-- 0.3：真实感。网页模板换成 WebGPURenderer（自动退回 WebGL 2），新增 `realism.js`：ultra/high/low 三档后期（SSGI 或 GTAO、SSR、太阳接触阴影、只对自发光的辉光、TRAA），光照贴图（按网格名、第二套 UV），光照探针网格（会动的东西用，开关灯后重烘），太阳光柱体积光，浮尘和挂在物体上的热气软粒子；项目设置改成 `public/scene.config.json` 覆盖默认值。新增 `bake_lightmaps.py`（Cycles 分两次烘天光和太阳反弹，关掉自发光，乘 π 存 HDR）。压缩保留第二套 UV；`check_glb.mjs` 查光照贴图；`verify_page.mjs` 记录真实感效果、加 `--quality`。新增 `references/realism.md`。网页自动循环播放 GLB 里的环境动画（窗帘、流苏、树叶）；`bake_lightmaps.py --open`；`verify_page.mjs` 对很慢的转动（挂钟指针）改成核对转速。
+- 0.3：真实感。网页模板换成 WebGPURenderer（自动退回 WebGL 2），新增 `realism.js`：ultra/high/low 三档后期（SSGI 或 GTAO、SSR、太阳接触阴影、只对自发光的辉光、TRAA），光照贴图（按网格名、第二套 UV），光照探针网格（会动的东西用，开关灯后重烘），太阳光柱体积光，浮尘和挂在物体上的热气软粒子；项目设置改成 `public/scene.config.json` 覆盖默认值。新增 `bake_lightmaps.py`（Cycles 分两次烘天光和太阳反弹，关掉自发光，乘 π 存 HDR）。压缩保留第二套 UV；`check_glb.mjs` 查光照贴图；`verify_page.mjs` 记录真实感效果、加 `--quality`。新增 `references/realism.md`。网页自动循环播放 GLB 里的环境动画（窗帘、流苏、树叶）；`bake_lightmaps.py --open`；`verify_page.mjs` 对很慢的转动（挂钟指针）改成核对转速。物理重力可以在 `scene.config.json` 的 `physics.gravity` 里改（月球、火星、失重）；`bake_lightmaps.py --keep-closed`。
 - 0.2：toggle 新增 `spin`（连续转动，转/秒）和 `oscillate`（来回摆动，振幅度数），都带加速减速；`check_scene.py` 检查转一圈、摆一遍扫过的空间，`verify_page.mjs` 核对每个档位真的在转或真的停了；父级按最近的清单祖先比，中间可以隔着不在清单里的转轴物体；写进交互底线。示例加了一台有两档和摇头的台扇。
 - 0.1：初版。清单驱动的流程、硬性规则、清单 Schema 和示例、Blender 检查和导出脚本、three.js 模板。各 references 文件是初版要点，后续按实际任务补充。

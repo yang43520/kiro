@@ -126,7 +126,7 @@ async function main() {
   const registry = new Registry(gltf.scene);
   let physics = null;
   try {
-    physics = await Physics.create(registry);
+    physics = await Physics.create(registry, config.physics.gravity);
   } catch (e) {
     api.errors.push(`物理初始化失败：${e.message}`);
   }

@@ -2,7 +2,7 @@
 
 用法：
   blender -b scene.blend --python bake_lightmaps.py -- scene.manifest.json web/public/lightmaps \\
-      [--size 1024] [--samples 256] [--margin 4] [--gpu] [--open] [--save]
+      [--size 1024] [--samples 256] [--margin 4] [--gpu] [--open] [--keep-closed id1,id2] [--save]
 
 烘什么（和网页的分工）：
   - 网页里太阳直射是实时方向光（有阴影，会跟着窗扇、抽屉动），所以贴图里**不含太阳直射**。
@@ -21,6 +21,7 @@
 --open：烘之前把所有 hinge、slide 摆到离静止位置最远的一端（柜门全开、抽屉全拉出），烘完放回。
   柜子、抽屉的内壁是柜体的一部分，属于静物要烘；关着门烘，里面是全黑的，网页里一开门就露馅。
   门、抽屉本身会动，不烘，网页里由光照探针照亮，所以开着烘不会让门板多出不该有的光。
+--keep-closed：配合 --open，这几个 id 保持关着（比如通向室外的门，开着烘会把外面的阳光烘进来）。
 
 每个网格加一套叫 lightmap 的 UV（第二套，导出成 TEXCOORD_1），没有第一套 UV 的先补一套。
 输出 <目录>/<网格名>.hdr 和 lightmaps.json（{"maps": {网格名: 文件名}}）。
@@ -47,10 +48,14 @@ def parse():
     if len(args) < 2:
         print(__doc__)
         finish(2)
-    opts = {"size": 1024, "samples": 256, "margin": 4, "save": "--save" in args, "gpu": "--gpu" in args, "open": "--open" in args}
+    opts = {"size": 1024, "samples": 256, "margin": 4, "save": "--save" in args, "gpu": "--gpu" in args, "open": "--open" in args, "keep_closed": set()}
     pos, i = [], 0
     while i < len(args):
         a = args[i]
+        if a == "--keep-closed":
+            opts["keep_closed"] = {s.strip() for s in args[i + 1].split(",") if s.strip()}
+            i += 2
+            continue
         if a in ("--size", "--samples", "--margin"):
             opts[a[2:]] = int(args[i + 1])
             i += 2
@@ -140,10 +145,12 @@ def set_target(obj, image):
         nodes.active = node
 
 
-def open_all(objects):
+def open_all(objects, keep_closed=()):
     """把 hinge、slide 摆到最远的一端，返回恢复用的列表。"""
     saved = []
     for oid, entry in objects.items():
+        if oid in keep_closed:
+            continue
         ix = entry["interaction"]
         obj = bpy.data.objects.get(oid)
         if obj is None or ix["type"] not in {"hinge", "slide"}:
@@ -207,7 +214,7 @@ def main():
     suns = [o for o in lights if o.data.type == "SUN" and not o.hide_render]
 
     maps = {}
-    posed = open_all(objects) if opts["open"] else []
+    posed = open_all(objects, opts["keep_closed"]) if opts["open"] else []
     emission = mute_emission()
     try:
         for i, obj in enumerate(meshes):
