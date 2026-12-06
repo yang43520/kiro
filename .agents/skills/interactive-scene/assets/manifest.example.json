@@ -1,0 +1,484 @@
+{
+  "version": "0.2",
+  "scene": {
+    "name": "dusk_oak_desk",
+    "title": "黄昏的老木书桌",
+    "unit": "m",
+    "style": {
+      "route": "photoreal",
+      "tone_mapping": "AgX",
+      "mood": "傍晚斜阳从左后方的木窗照进来，暖橙主光配冷青天光，台灯打开后桌面多一团暖黄的小光池"
+    },
+    "target": {
+      "device": "desktop-dgpu",
+      "fps": 60,
+      "resolution": "1920x1080"
+    }
+  },
+  "budget": {
+    "triangles": 1500000,
+    "texture_mb": 512,
+    "draw_calls": 400
+  },
+  "objects": [
+    {
+      "id": "room_floor",
+      "label": "旧橡木地板",
+      "description": "宽板橡木地板，靠桌脚的地方磨得发亮。",
+      "layer": "mid",
+      "interaction": {
+        "type": "inspect"
+      },
+      "collider": {
+        "type": "box"
+      },
+      "material": "橡木，油蜡面，走动区域磨亮、缝里积灰"
+    },
+    {
+      "id": "room_wall",
+      "label": "石灰墙",
+      "layer": "far",
+      "interaction": {
+        "type": "inspect"
+      },
+      "collider": {
+        "type": "box"
+      },
+      "material": "石灰抹面，有细裂纹和窗下的水渍"
+    },
+    {
+      "id": "window_frame",
+      "label": "木窗框",
+      "parent": "room_wall",
+      "layer": "far",
+      "interaction": {
+        "type": "inspect"
+      },
+      "collider": {
+        "type": "mesh"
+      },
+      "material": "旧油漆木头，漆皮在窗台处起翘"
+    },
+    {
+      "id": "window_sash",
+      "label": "木窗扇",
+      "description": "可以推开，合页在左侧。",
+      "parent": "window_frame",
+      "layer": "far",
+      "interaction": {
+        "type": "hinge",
+        "axis": "-z",
+        "range_deg": [
+          0,
+          75
+        ],
+        "rest_deg": 0
+      },
+      "collider": {
+        "type": "box"
+      },
+      "contacts": [
+        {
+          "with": "window_frame",
+          "gap_mm": 2,
+          "note": "四周留缝，合页轴在左边框内侧"
+        }
+      ],
+      "material": "同窗框，玻璃有轻微的波纹和角落的灰"
+    },
+    {
+      "id": "desk",
+      "label": "老橡木书桌",
+      "description": "一张用了几十年的橡木书桌，两个抽屉。",
+      "layer": "near",
+      "interaction": {
+        "type": "inspect"
+      },
+      "collider": {
+        "type": "convex"
+      },
+      "supported_by": "room_floor",
+      "contacts": [
+        {
+          "with": "room_floor",
+          "gap_mm": 0.5,
+          "note": "四个桌脚落地"
+        }
+      ],
+      "material": "橡木，桌面中间和边缘手肘处磨浅，桌角有磕痕"
+    },
+    {
+      "id": "desk_drawer_l",
+      "label": "左抽屉",
+      "parent": "desk",
+      "layer": "near",
+      "interaction": {
+        "type": "slide",
+        "axis": "-y",
+        "range_m": [
+          0,
+          0.3
+        ],
+        "rest_m": 0
+      },
+      "collider": {
+        "type": "box"
+      },
+      "contacts": [
+        {
+          "with": "desk",
+          "gap_mm": 2,
+          "note": "抽屉两侧和底部离柜体 2 毫米，拉到底时还留 15 厘米在柜里"
+        }
+      ],
+      "material": "橡木抽屉面，黄铜拉手有手指磨亮的地方"
+    },
+    {
+      "id": "desk_drawer_r",
+      "label": "右抽屉",
+      "parent": "desk",
+      "layer": "near",
+      "interaction": {
+        "type": "slide",
+        "axis": "-y",
+        "range_m": [
+          0,
+          0.3
+        ],
+        "rest_m": 0
+      },
+      "collider": {
+        "type": "box"
+      },
+      "contacts": [
+        {
+          "with": "desk",
+          "gap_mm": 2
+        }
+      ],
+      "material": "同左抽屉"
+    },
+    {
+      "id": "desk_lamp",
+      "label": "黄铜台灯",
+      "description": "点击开关灯。",
+      "layer": "near",
+      "interaction": {
+        "type": "toggle",
+        "states": [
+          "off",
+          "on"
+        ],
+        "initial": "off",
+        "effects": [
+          {
+            "target": "desk_lamp_light",
+            "property": "light_intensity",
+            "values": [
+              0,
+              1
+            ]
+          },
+          {
+            "target": "desk_lamp_bulb",
+            "property": "emissive_intensity",
+            "values": [
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "collider": {
+        "type": "convex"
+      },
+      "supported_by": "desk",
+      "contacts": [
+        {
+          "with": "desk",
+          "gap_mm": 0.5
+        }
+      ],
+      "material": "拉丝黄铜，底座边缘氧化发暗"
+    },
+    {
+      "id": "desk_lamp_arm",
+      "label": "台灯摇臂",
+      "parent": "desk_lamp",
+      "layer": "near",
+      "interaction": {
+        "type": "hinge",
+        "axis": "x",
+        "range_deg": [
+          -30,
+          45
+        ],
+        "rest_deg": 0
+      },
+      "collider": {
+        "type": "capsule"
+      },
+      "contacts": [
+        {
+          "with": "desk_lamp",
+          "gap_mm": 5,
+          "note": "关节处是一个螺栓，摇臂下端离底座 5 毫米，转到两头都不碰底座"
+        }
+      ],
+      "material": "同底座"
+    },
+    {
+      "id": "mug",
+      "label": "粗陶杯",
+      "description": "可以拿起来放到别处。",
+      "layer": "near",
+      "interaction": {
+        "type": "pickup",
+        "mass_kg": 0.35
+      },
+      "collider": {
+        "type": "convex"
+      },
+      "supported_by": "desk",
+      "contacts": [
+        {
+          "with": "desk",
+          "gap_mm": 0.5
+        }
+      ],
+      "material": "粗陶，釉面不均，杯口有一圈茶渍"
+    },
+    {
+      "id": "book_red",
+      "label": "红色布面书",
+      "layer": "near",
+      "interaction": {
+        "type": "pickup",
+        "mass_kg": 0.6
+      },
+      "collider": {
+        "type": "box"
+      },
+      "supported_by": "desk",
+      "contacts": [
+        {
+          "with": "desk",
+          "gap_mm": 0.5
+        }
+      ],
+      "material": "布面精装，书脊烫金磨掉一半，书角起毛"
+    },
+    {
+      "id": "notebook",
+      "label": "皮面笔记本",
+      "layer": "near",
+      "interaction": {
+        "type": "inspect"
+      },
+      "collider": {
+        "type": "box"
+      },
+      "supported_by": "desk",
+      "contacts": [
+        {
+          "with": "desk",
+          "gap_mm": 0.5
+        }
+      ],
+      "material": "棕色皮面，边缘颜色深"
+    },
+    {
+      "id": "notebook_cover",
+      "label": "笔记本封面",
+      "parent": "notebook",
+      "layer": "near",
+      "interaction": {
+        "type": "hinge",
+        "axis": "-y",
+        "range_deg": [
+          0,
+          175
+        ],
+        "rest_deg": 0
+      },
+      "collider": {
+        "type": "box"
+      },
+      "contacts": [
+        {
+          "with": "notebook",
+          "gap_mm": 0.5
+        }
+      ],
+      "material": "同皮面"
+    },
+    {
+      "id": "radio",
+      "label": "旧木壳收音机",
+      "layer": "near",
+      "interaction": {
+        "type": "inspect"
+      },
+      "collider": {
+        "type": "box"
+      },
+      "supported_by": "desk",
+      "contacts": [
+        {
+          "with": "desk",
+          "gap_mm": 0.5
+        }
+      ],
+      "material": "胡桃木外壳，布面喇叭网褪色"
+    },
+    {
+      "id": "radio_knob",
+      "label": "音量旋钮",
+      "parent": "radio",
+      "layer": "near",
+      "interaction": {
+        "type": "rotate",
+        "axis": "-y",
+        "range_deg": [
+          0,
+          270
+        ]
+      },
+      "collider": {
+        "type": "none"
+      },
+      "contacts": [
+        {
+          "with": "radio",
+          "gap_mm": 0.5
+        }
+      ],
+      "material": "胶木，滚花边，刻度白漆掉了一些"
+    },
+    {
+      "id": "chair",
+      "label": "木椅",
+      "description": "可以推动。",
+      "layer": "near",
+      "interaction": {
+        "type": "push",
+        "mass_kg": 6
+      },
+      "collider": {
+        "type": "convex"
+      },
+      "supported_by": "room_floor",
+      "contacts": [
+        {
+          "with": "room_floor",
+          "gap_mm": 0.5
+        }
+      ],
+      "material": "榉木，椅面坐出了浅色的凹痕"
+    },
+    {
+      "id": "desk_fan",
+      "label": "台扇",
+      "description": "点一下换一档：关、一档、二档。",
+      "layer": "near",
+      "interaction": {
+        "type": "toggle",
+        "states": [
+          "off",
+          "low",
+          "high"
+        ],
+        "initial": "off",
+        "effects": [
+          {
+            "target": "desk_fan_blades",
+            "property": "spin",
+            "axis": "y",
+            "values": [
+              0,
+              4,
+              7
+            ],
+            "ramp_s": 1.5
+          }
+        ]
+      },
+      "collider": {
+        "type": "box"
+      },
+      "supported_by": "desk",
+      "contacts": [
+        {
+          "with": "desk",
+          "gap_mm": 0.5
+        }
+      ],
+      "material": "淡绿烤漆，底座边缘磕掉漆"
+    },
+    {
+      "id": "desk_fan_head",
+      "label": "台扇风扇头",
+      "description": "可以上下调角度。",
+      "parent": "desk_fan",
+      "layer": "near",
+      "interaction": {
+        "type": "hinge",
+        "axis": "x",
+        "range_deg": [
+          -10,
+          20
+        ],
+        "rest_deg": 0
+      },
+      "collider": {
+        "type": "box"
+      },
+      "contacts": [
+        {
+          "with": "desk_fan",
+          "gap_mm": 10,
+          "note": "摇头颈顶端离电机 1 厘米，网罩转到两头都不碰颈和底座"
+        }
+      ],
+      "material": "镀铬网罩，淡蓝半透明扇叶"
+    },
+    {
+      "id": "desk_fan_knob",
+      "label": "摇头钮",
+      "description": "按下去风扇就左右摇头。",
+      "parent": "desk_fan_head",
+      "layer": "near",
+      "interaction": {
+        "type": "toggle",
+        "states": [
+          "fixed",
+          "swing"
+        ],
+        "initial": "fixed",
+        "effects": [
+          {
+            "target": "desk_fan_neck",
+            "property": "oscillate",
+            "axis": "z",
+            "values": [
+              0,
+              35
+            ],
+            "period_s": 6,
+            "ramp_s": 1
+          }
+        ]
+      },
+      "collider": {
+        "type": "none"
+      },
+      "contacts": [
+        {
+          "with": "desk_fan_head",
+          "gap_mm": 0.5
+        }
+      ],
+      "material": "黑色胶木"
+    }
+  ]
+}
