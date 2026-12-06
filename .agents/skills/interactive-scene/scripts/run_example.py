@@ -9,6 +9,8 @@
   --skip-web   只跑 Blender 部分，不需要 Node.js
   --no-verify  不跑浏览器验收（不需要装 Playwright 的 Chromium）
   --serve      跑完以后开着本地网页服务器，浏览器打开就能点
+  --no-bake    不烘光照贴图（烘焙用 CPU 跑，低质量设置也要一两分钟）
+  --verify-quality low|high|ultra  浏览器验收用哪档画质，默认 low（有显卡的机器可以用 high 或 ultra）
 
 只依赖 Python 标准库，Windows、macOS、Linux 都能用。
 """
@@ -81,6 +83,8 @@ def main():
     ap.add_argument("--skip-web", action="store_true")
     ap.add_argument("--no-verify", action="store_true")
     ap.add_argument("--serve", action="store_true")
+    ap.add_argument("--no-bake", action="store_true")
+    ap.add_argument("--verify-quality", default="low", choices=["low", "high", "ultra"])
     opts = ap.parse_args()
 
     exe = find_blender(opts.blender)
@@ -113,6 +117,11 @@ def main():
     step("4. 检查场景（穿模、悬空、碰撞体、活动范围）")
     run(blender(exe, "check_scene.py", [MANIFEST, "--report", os.path.join(reports, "check_scene.json")], blend))
 
+    lightmaps = os.path.join(web, "public", "lightmaps")
+    if not opts.no_bake:
+        step("4b. 烘光照贴图（示例用低质量：256 像素、32 采样）")
+        run(blender(exe, "bake_lightmaps.py", [MANIFEST, lightmaps, "--size", "256", "--samples", "32", "--save"], blend))
+
     step("5. 导出 GLB")
     run(blender(exe, "export_glb.py", [raw_glb], blend))
 
@@ -136,15 +145,27 @@ def main():
     cli = os.path.join(WEB_TOOLS, "node_modules", "@gltf-transform", "cli", "bin", "cli.js")
     run([node, cli, "optimize", raw_glb, glb,
          "--join", "false", "--flatten", "false", "--instance", "false", "--palette", "false",
-         "--simplify", "false", "--compress", "meshopt", "--texture-compress", "webp", "--texture-size", "4096"])
+         "--simplify", "false", "--prune-attributes", "false", "--compress", "meshopt", "--texture-compress", "webp", "--texture-size", "4096"])
 
     step("8. 核对 GLB 和清单")
-    run([node, os.path.join(WEB_TOOLS, "check_glb.mjs"), glb, MANIFEST, "--report", os.path.join(reports, "check_glb.json")])
+    lm_args = [] if opts.no_bake else ["--lightmaps", os.path.join(lightmaps, "lightmaps.json")]
+    run([node, os.path.join(WEB_TOOLS, "check_glb.mjs"), glb, MANIFEST, "--report", os.path.join(reports, "check_glb.json")] + lm_args)
 
     step("9. 复制网页模板")
     template = os.path.join(SKILL, "assets", "web-template")
     shutil.copytree(template, web, dirs_exist_ok=True)
     shutil.copy(MANIFEST, os.path.join(web, "public", "scene.manifest.json"))
+    # 示例的真实感设置：光柱和浮尘罩住书桌，杯口冒热气（three.js 坐标，Y 朝上）
+    overrides = {"realism": {
+        "quality": "high",
+        "lightmaps": {"manifest": None if opts.no_bake else "./public/lightmaps/lightmaps.json"},
+        "sunVolume": {"enabled": True, "center": [0, 1.0, 0], "size": [1.4, 0.6, 1.0], "density": 0.05, "steps": 12},
+        "dust": {"enabled": True, "center": [0, 1.0, 0], "size": [1.4, 0.6, 1.0], "count": 300},
+        "emitters": [{"attach": "mug", "offset": [0, 0.05, 0], "count": 24, "height": 0.15, "spread": 0.015,
+                      "sizeRange": [0.02, 0.07], "speed": 0.25, "opacity": 0.12, "softDistance": 0.05, "color": [1, 1, 1]}],
+    }}
+    with open(os.path.join(web, "public", "scene.config.json"), "w", encoding="utf-8") as f:
+        json.dump(overrides, f, ensure_ascii=False, indent=2)
     print(f"网页在 {web}")
 
     server = None
@@ -163,8 +184,9 @@ def main():
             if not chromium_ok:
                 print("先装 Playwright 的浏览器：")
                 run([node, os.path.join(WEB_TOOLS, "node_modules", "playwright", "cli.js"), "install", "chromium"], cwd=WEB_TOOLS)
-            code = run([node, os.path.join(WEB_TOOLS, "verify_page.mjs"), url, MANIFEST, os.path.join(reports, "web")],
-                       allow_fail=True)
+            # 交互验收用 low 档跑得快；画面效果看 --serve 打开的页面（默认 high 档）
+            code = run([node, os.path.join(WEB_TOOLS, "verify_page.mjs"), url, MANIFEST, os.path.join(reports, "web"),
+                        "--quality", opts.verify_quality], allow_fail=True)
             report_path = os.path.join(reports, "web", "verify.json")
             if os.path.exists(report_path):
                 with open(report_path, encoding="utf-8") as f:

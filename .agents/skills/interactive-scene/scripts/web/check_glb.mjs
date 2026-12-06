@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 核对 GLB 和交互清单是否一致，并统计预算。
 //
-// 用法：node check_glb.mjs scene.glb scene.manifest.json [--report reports/check_glb.json]
+// 用法：node check_glb.mjs scene.glb scene.manifest.json [--report reports/check_glb.json] [--lightmaps public/lightmaps/lightmaps.json]
 //
 // 检查项：
 //   missing      清单物体在 GLB 里找不到同名节点
@@ -9,6 +9,7 @@
 //   ix_mismatch  extras.ix 的交互类型和清单不一致（清单改过但没重新写进 Blender）
 //   collider     box/capsule/convex 碰撞体缺少 <id>_col 节点
 //   budget       三角面、贴图显存估计、draw call 估计超预算
+//   lightmap     lightmaps.json 里的网格不在 GLB 里，或者没有第二套 UV（TEXCOORD_1）
 // 退出码：0 通过，1 有错误，2 参数或文件有问题。
 
 import fs from 'node:fs';
@@ -21,8 +22,10 @@ import { MeshoptDecoder } from 'meshoptimizer';
 const args = process.argv.slice(2);
 const reportIdx = args.indexOf('--report');
 const reportPath = reportIdx >= 0 ? args[reportIdx + 1] : null;
+const lmIdx = args.indexOf('--lightmaps');
+const lightmapsPath = lmIdx >= 0 ? args[lmIdx + 1] : null;
 const [glbPath, manifestPath] = args.filter(
-  (a, i) => !a.startsWith('--') && !(reportIdx >= 0 && i === reportIdx + 1),
+  (a, i) => !a.startsWith('--') && !(reportIdx >= 0 && i === reportIdx + 1) && !(lmIdx >= 0 && i === lmIdx + 1),
 );
 if (!glbPath || !manifestPath) {
   console.log('用法：node check_glb.mjs scene.glb scene.manifest.json [--report out.json]');
@@ -74,6 +77,23 @@ for (const obj of manifest.objects) {
   }
   if (['box', 'capsule', 'convex'].includes(obj.collider.type) && !nodes.has(`${obj.id}_col`)) {
     error('collider', obj.id, `缺少碰撞体节点 ${obj.id}_col`);
+  }
+}
+
+if (lightmapsPath) {
+  const lm = JSON.parse(fs.readFileSync(lightmapsPath, 'utf8'));
+  for (const name of Object.keys(lm.maps || {})) {
+    const node = nodes.get(name);
+    // 压缩时量化会把有子物体的节点的网格挪到一个没名字的子节点上
+    const meshes = node ? [node.getMesh(), ...node.listChildren().filter((c) => !c.getName()).map((c) => c.getMesh())].filter(Boolean) : [];
+    if (!meshes.length) {
+      error('lightmap', name, '光照贴图对应的网格不在 GLB 里');
+      continue;
+    }
+    if (!meshes.every((m) => m.listPrimitives().every((p) => p.getAttribute('TEXCOORD_1')))) {
+      error('lightmap', name, '没有第二套 UV（TEXCOORD_1）：烘焙后要 --save 存回 .blend 再导出，压缩时加 --prune-attributes false');
+    }
+    if (!fs.existsSync(path.join(path.dirname(lightmapsPath), lm.maps[name]))) error('lightmap', name, `贴图文件 ${lm.maps[name]} 不存在`);
   }
 }
 

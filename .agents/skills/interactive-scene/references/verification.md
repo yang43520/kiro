@@ -10,7 +10,7 @@
 | 灰模 | `apply_manifest.py` 后跑 `check_scene.py --report reports/check_scene.json` | 没有错误；警告逐条看过并说明 |
 | 细化后 | 再跑一遍 `check_scene.py` | 同上，细化常常带来新的穿模 |
 | 导出压缩后 | `node scripts/web/check_glb.mjs web/public/scene.glb scene.manifest.json --report reports/check_glb.json` | 没有错误，预算没超 |
-| 网页 | `node scripts/web/verify_page.mjs <地址> scene.manifest.json reports/web` | 没有错误，每个物体都测到，截图逐张看过 |
+| 网页 | `node scripts/web/verify_page.mjs <地址> scene.manifest.json reports/web [--quality low]` | 没有错误，每个物体都测到，截图逐张看过；报告里的真实感效果都生效了 |
 
 ## 二、verify_page.mjs 做了什么
 
@@ -20,6 +20,8 @@
 4. 每个清单物体：镜头对准它，截一张；做标准动作并截图（toggle 每个状态一张，hinge 和 slide 开一张关一张）；检查控制台报错；pickup 和 push 动完后不能比原来低 5 厘米以上；hinge 和 slide 关上后要回到原位。
 5. 有 spin、oscillate 的开关：每个状态等加速或减速走完，隔 0.4 秒取两次角度，该转的必须在转，该停的必须停住；每个开关截一张转动中的图。
 6. 写 `verify.json`：渲染器、帧率、每个物体动作前后的状态、所有截图文件名、错误和警告。
+
+没有显卡的机器（服务器、沙盒）是软件渲染，后期全开只有一两帧每秒，逐个物体验收会非常慢。这时交互验收加 `--quality low`，画面效果另外用默认档打开页面截总览图看。有显卡的机器直接用默认档或 `--quality ultra`。
 
 ## 三、截图要看什么
 

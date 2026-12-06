@@ -134,6 +134,8 @@ export class Registry {
 
   // immediate=true 时直接到位（加载时摆初始状态），否则按 ramp_s 慢慢加速或停下
   applyToggle(entry, immediate = false) {
+    // 开关灯以后通知光照探针重烘（main.js 里设置）
+    if (!immediate && entry.ix.effects.some((e) => e.property === 'light_intensity')) this.onLightToggle?.();
     for (const eff of entry.ix.effects) {
       const t = this.targets.get(eff.target);
       if (!t) continue;

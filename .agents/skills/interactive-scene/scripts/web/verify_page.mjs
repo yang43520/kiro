@@ -2,7 +2,9 @@
 // 用无头浏览器验收页面：总览截图、逐项触发交互并截图、记录报错和帧率。
 // 页面要用 assets/web-template（提供 window.__scene）。
 //
-// 用法：node verify_page.mjs <页面地址> scene.manifest.json <输出目录> [--width 1920 --height 1080] [--headed]
+// 用法：node verify_page.mjs <页面地址> scene.manifest.json <输出目录> [--width 1920 --height 1080] [--headed] [--quality low|high|ultra]
+// --quality 会在地址后面加 ?quality=，覆盖 scene.config.json 里的画质档位。没有显卡的机器上用 low，
+// 否则后期全开时软件渲染只有一两帧每秒，逐个物体验收要很久。
 // 输出：<输出目录>/overview.png、<id>_<n>.png、verify.json
 // 退出码：0 通过，1 有错误，2 参数或页面打不开。
 
@@ -15,9 +17,11 @@ const flag = (name, def) => {
   const i = argv.indexOf(name);
   return i >= 0 ? argv[i + 1] : def;
 };
-const positional = argv.filter((a, i) => !a.startsWith('--') && !['--width', '--height'].includes(argv[i - 1]));
-const [url, manifestPath, outDir] = positional;
-if (!url || !manifestPath || !outDir) {
+const positional = argv.filter((a, i) => !a.startsWith('--') && !['--width', '--height', '--quality'].includes(argv[i - 1]));
+const [baseUrl, manifestPath, outDir] = positional;
+const quality = flag('--quality', null);
+const url = quality ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}quality=${quality}` : baseUrl;
+if (!baseUrl || !manifestPath || !outDir) {
   console.log('用法：node verify_page.mjs <页面地址> scene.manifest.json <输出目录> [--width 1920 --height 1080] [--headed]');
   process.exit(2);
 }
@@ -55,6 +59,8 @@ const info = await page.evaluate(() => ({
   ids: window.__scene.ids,
   unowned: window.__scene.unowned,
   errors: window.__scene.errors,
+  warnings: window.__scene.warnings || [],
+  realism: window.__scene.realism || null,
   renderer: (() => {
     const gl = document.createElement('canvas').getContext('webgl2');
     const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
@@ -88,6 +94,7 @@ if (info.ready) {
 const ids = new Set(info.ids || []);
 for (const name of info.unowned || []) error('unowned', name, '可见网格不属于任何清单物体');
 for (const e of info.errors || []) error('page', null, e);
+for (const w of info.warnings || []) warn('page', null, w);
 
 const results = [];
 if (info.ready) {
@@ -157,7 +164,12 @@ if (info.ready) {
           if (want === 0 && moved) error('motion', obj.id, `状态 ${cur.state} 下 ${e.target} 应该停住，但还在动`);
         }
         if (i === 1) await shot(`motion_${cur.state}`);
-        await page.evaluate((id) => window.__scene.interact(id), obj.id);
+        try {
+          await page.evaluate((id) => window.__scene.interact(id), obj.id);
+        } catch (e) {
+          error('motion', obj.id, `切换档位时出错：${e.message}`);
+          break;
+        }
       }
     }
 
@@ -177,15 +189,23 @@ if (info.ready) {
 }
 
 const busy = info.ready ? await page.evaluate(() => window.__scene.stats?.()) : null;
+if (info.ready) {
+  info.realism = await page.evaluate(() => window.__scene.realism);
+  for (const w of await page.evaluate(() => window.__scene.warnings || [])) if (!info.warnings.includes(w)) warn('page', null, w);
+  await page.evaluate(() => window.__scene.focus && null);
+  await page.screenshot({ path: path.join(outDir, 'overview_final.png') });
+}
 const targetFps = manifest.scene?.target?.fps ?? 60;
 const gpuNote = /swiftshader|llvmpipe|software/i.test(info.renderer) ? '（软件渲染，帧率不代表真显卡）' : '';
 if (idle && idle.fps < targetFps * 0.9) warn('fps', null, `静置帧率 ${idle.fps}，目标 ${targetFps}${gpuNote}`);
+if (gpuNote && !quality) warn('fps', null, '这台机器是软件渲染，下次加 --quality low 跑交互验收，画面效果另外用 --quality high 截总览图看');
 
 await browser.close();
 
 const report = {
   url,
   renderer: info.renderer,
+  realism: info.realism,
   viewport: `${width}x${height}`,
   idle_stats: idle,
   after_stats: busy,
@@ -201,6 +221,10 @@ for (const i of items) console.log(`${i.level === 'error' ? '错误' : '警告'}
 console.log(
   `${report.errors ? '未通过' : '通过'}：${report.errors} 个错误，${report.warnings} 个警告；` +
     `测了 ${results.length}/${manifest.objects.length} 个物体；渲染器 ${info.renderer}；静置帧率 ${idle?.fps ?? '-'}${gpuNote}`,
+);
+console.log(
+  `真实感：${info.realism?.backend ?? '-'} 后端，${info.realism?.quality ?? '-'} 档，效果 ${(info.realism?.effects || []).join('、') || '无'}，` +
+    `光照贴图 ${info.realism?.lightmappedMeshes ?? 0} 个网格，光照探针${info.realism?.probes ? '已烘' : '没有'}`,
 );
 console.log(`截图和报告在 ${path.resolve(outDir)}`);
 process.exit(report.errors ? 1 : 0);

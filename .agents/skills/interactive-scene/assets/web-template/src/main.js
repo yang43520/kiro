@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
@@ -7,57 +7,51 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-import { config } from './config.js';
+import { config, deepMerge } from './config.js';
 import { Registry } from './registry.js';
 import { Physics } from './physics.js';
 import { Interactions, wait } from './interactions.js';
+import {
+  convertMaterials, findSun, setupShadows, createPipeline, applyLightmaps, Probes,
+  createSunVolume, createDust, createEmitter,
+} from './realism.js';
 
 // 调试和自动验收接口，verify_page.mjs 通过它驱动页面
-const api = (window.__scene = { ready: false, errors: [], unowned: [], ids: [] });
+const api = (window.__scene = { ready: false, errors: [], warnings: [], unowned: [], ids: [] });
 window.addEventListener('error', (e) => api.errors.push(String(e.message)));
 window.addEventListener('unhandledrejection', (e) => api.errors.push(String(e.reason)));
+const warn = (m) => { api.warnings.push(m); console.warn(m); };
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.AgXToneMapping; // 和 Blender 的 AgX 统一
-renderer.toneMappingExposure = config.exposure;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-document.body.appendChild(renderer.domElement);
+async function loadOverrides() {
+  try {
+    const res = await fetch(config.overrides);
+    if (res.ok) deepMerge(config, await res.json());
+  } catch {
+    // 没有覆盖文件就用默认值
+  }
+}
 
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(config.camera.fov, window.innerWidth / window.innerHeight, 0.01, 200);
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.minDistance = config.camera.minDistance;
-controls.maxDistance = config.camera.maxDistance;
-controls.maxPolarAngle = config.camera.maxPolarAngle;
-
-async function setupEnvironment() {
+async function setupEnvironment(renderer, scene) {
   const pmrem = new THREE.PMREMGenerator(renderer);
-  let envTexture;
   if (config.hdri) {
     const hdr = await new HDRLoader().loadAsync(config.hdri);
     hdr.mapping = THREE.EquirectangularReflectionMapping;
-    envTexture = pmrem.fromEquirectangular(hdr).texture;
+    scene.environment = hdr;
     if (config.showEnvironmentAsBackground) scene.background = hdr;
   } else {
-    envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   }
-  scene.environment = envTexture;
   scene.environmentIntensity = config.environmentIntensity;
 }
 
-async function loadModel() {
+async function loadModel(renderer) {
   const draco = new DRACOLoader().setDecoderPath(config.dracoPath);
   const ktx2 = new KTX2Loader().setTranscoderPath(config.basisPath).detectSupport(renderer);
   const loader = new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
   return loader.loadAsync(config.model);
 }
 
-function setupCamera(gltf) {
+function setupCamera(gltf, camera, controls) {
   const cam = gltf.cameras.find((c) => c.name === 'cam_main' || c.parent?.name === 'cam_main');
   if (cam) {
     cam.updateWorldMatrix(true, false);
@@ -74,38 +68,16 @@ function setupCamera(gltf) {
   controls.update();
 }
 
-async function applyLightmaps(registry) {
-  const loader = new THREE.TextureLoader();
-  for (const [id, url] of Object.entries(config.lightmaps)) {
-    const entry = registry.entries.get(id);
-    if (!entry) {
-      api.errors.push(`光照贴图对应的物体 ${id} 不存在`);
-      continue;
-    }
-    const tex = await loader.loadAsync(url);
-    tex.channel = 1; // 第二套 UV
-    tex.flipY = false;
-    tex.colorSpace = THREE.LinearSRGBColorSpace;
-    entry.object.traverse((n) => {
-      if (!n.isMesh) return;
-      for (const m of [].concat(n.material)) {
-        m.lightMap = tex;
-        m.lightMapIntensity = config.lightmapIntensity;
-        m.needsUpdate = true;
-      }
-    });
-  }
-}
-
-function setupLights(root) {
-  root.traverse((n) => {
-    if (n.isDirectionalLight || n.isSpotLight) {
-      n.castShadow = true;
-      n.shadow.mapSize.set(2048, 2048);
-      n.shadow.bias = -0.0002;
-      n.shadow.normalBias = 0.02;
-    }
-  });
+function autoProbeVolume(root, cfg) {
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  return {
+    ...cfg,
+    size: cfg.size || size.toArray(),
+    center: cfg.center || center.toArray(),
+    probes: cfg.probes || size.toArray().map((s) => Math.min(8, Math.max(2, Math.ceil(s / 0.6)))),
+  };
 }
 
 let fpsFrames = 0;
@@ -113,14 +85,41 @@ let fpsStart = performance.now();
 let fps = 0;
 
 async function main() {
-  await setupEnvironment();
-  const gltf = await loadModel();
-  scene.add(gltf.scene);
-  setupLights(gltf.scene);
-  setupCamera(gltf);
+  await loadOverrides();
+  const rc = config.realism;
+  // 地址后面加 ?quality=low|high|ultra 可以临时换画质档位（验收脚本用）
+  const q = new URLSearchParams(location.search).get('quality');
+  if (['low', 'high', 'ultra'].includes(q)) rc.quality = q;
 
+  const renderer = new THREE.WebGPURenderer({ antialias: rc.quality === 'low', powerPreference: 'high-performance' });
+  await renderer.init();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, config.maxPixelRatio));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.AgXToneMapping; // 和 Blender 的 AgX 统一
+  renderer.toneMappingExposure = config.exposure;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(config.camera.fov, window.innerWidth / window.innerHeight, 0.01, 200);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.minDistance = config.camera.minDistance;
+  controls.maxDistance = config.camera.maxDistance;
+  controls.maxPolarAngle = config.camera.maxPolarAngle;
+
+  await setupEnvironment(renderer, scene);
+  const gltf = await loadModel(renderer);
+  convertMaterials(renderer, gltf.scene); // 要在 Registry 复制开关材质之前
+  scene.add(gltf.scene);
+  setupCamera(gltf, camera, controls);
+  const sun = findSun(gltf.scene, rc.sunName);
+  if (!sun) warn('场景里没有方向光（太阳），接触阴影和体积光不会生效');
+  setupShadows(gltf.scene, sun, rc);
+
+  const bakedMeshes = await applyLightmaps(gltf.scene, rc.lightmaps, warn);
   const registry = new Registry(gltf.scene);
-  await applyLightmaps(registry);
   let physics = null;
   try {
     physics = await Physics.create(registry);
@@ -129,10 +128,28 @@ async function main() {
   }
   const interactions = new Interactions({ camera, dom: renderer.domElement, registry, physics, config });
 
+  const { pipeline, info, depthNode } = createPipeline(renderer, scene, camera, sun, rc);
+  const volume = rc.sunVolume.enabled && rc.quality !== 'low' ? createSunVolume(scene, rc.sunVolume, depthNode) : null;
+  if (volume) info.effects.push('sun-volume');
+  if (rc.dust.enabled) { createDust(scene, rc.dust); info.effects.push('dust'); }
+  for (const em of rc.emitters || []) if (createEmitter(gltf.scene, em, warn)) info.effects.push(`emitter:${em.attach}`);
+
+  let probes = null;
+  if (rc.probes.enabled) {
+    probes = new Probes(renderer, scene, autoProbeVolume(gltf.scene, rc.probes), bakedMeshes);
+    registry.onLightToggle = () => probes.rebakeSoon();
+  }
+
   Object.assign(api, {
     ids: [...registry.entries.keys()],
     unowned: registry.unowned,
-    // 物理刚体一览，排查东西掉下去、飞出去时用
+    errors: api.errors.concat(registry.errors),
+    realism: {
+      ...info,
+      backend: renderer.backend?.isWebGPUBackend ? 'WebGPU' : 'WebGL2',
+      lightmappedMeshes: bakedMeshes.size,
+      probes: false,
+    },
     bodies() {
       if (!physics) return [];
       return [...physics.bodies.values()].map(({ body, entry, dynamic }) => ({
@@ -142,7 +159,6 @@ async function main() {
         translation: Object.values(body.translation()).map((n) => Number(n.toFixed(3))),
       }));
     },
-    errors: api.errors.concat(registry.errors),
     // 对某个物体做一次标准动作；pickup 会拿起、平移 10 厘米、放下
     async interact(id) {
       const entry = registry.entries.get(id);
@@ -164,13 +180,12 @@ async function main() {
     stats() {
       return {
         fps,
-        drawCalls: renderer.info.render.calls,
+        drawCalls: renderer.info.render.drawCalls,
         triangles: renderer.info.render.triangles,
         textures: renderer.info.memory.textures,
         geometries: renderer.info.memory.geometries,
       };
     },
-    // 截图前把镜头对准某个物体
     focus(id, distance = 0.8) {
       const entry = registry.entries.get(id);
       if (!entry) return false;
@@ -182,19 +197,32 @@ async function main() {
       controls.update();
       return true;
     },
+    bakeProbes() {
+      probes?.bake();
+      api.realism.probes = Boolean(probes);
+    },
   });
 
   document.getElementById('loading').remove();
   const timer = new THREE.Timer();
   timer.connect(document);
+  let frame = 0;
   renderer.setAnimationLoop((timestamp) => {
     timer.update(timestamp);
     const dt = Math.min(timer.getDelta(), 0.1);
     interactions.update(dt);
     physics?.step(dt);
     controls.update();
-    renderer.render(scene, camera);
-
+    volume?.update();
+    pipeline.render();
+    // 第二帧再烘探针：这时阴影贴图和光照贴图都已经就位
+    if (++frame === 2 && probes) {
+      try {
+        api.bakeProbes();
+      } catch (e) {
+        warn(`光照探针烘焙失败，会动的物体只用环境光：${e.message}`);
+      }
+    }
     fpsFrames += 1;
     const now = performance.now();
     if (now - fpsStart >= 1000) {
@@ -203,16 +231,17 @@ async function main() {
       fpsStart = now;
     }
   });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
   api.ready = true;
 }
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
-
 main().catch((e) => {
   api.errors.push(String(e?.stack || e));
-  document.getElementById('loading').textContent = `加载失败：${e.message}`;
+  const el = document.getElementById('loading');
+  if (el) el.textContent = `加载失败：${e.message}`;
 });

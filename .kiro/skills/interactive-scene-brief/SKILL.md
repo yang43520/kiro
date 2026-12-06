@@ -3,8 +3,8 @@ name: interactive-scene-brief
 description: 写实可交互场景的创意 skill。用户给出创意思路后，先给几个创意方向，选定后输出两个文件：《项目指引》（场景、物体、交互、造型、材质、光线、防穿模、验收都写清楚）和交给 Codex 的《提示词》。Codex 再用 interactive-scene skill 在 Blender 里建模、导出到 three.js，做成画面里每个物体都能交互的网页场景。用于"我想做一个可以交互的……场景""用 Blender 加 three.js 做一个能点能开的……""给 Codex 写一个可交互场景的提示词"。Turns an interactive-scene idea into a project guide plus a Codex prompt.
 metadata:
   author: yang43520
-  version: "1.1"
-  pairs_with: "interactive-scene 0.2（Codex 端，.agents/skills/interactive-scene）"
+  version: "1.2"
+  pairs_with: "interactive-scene 0.3（Codex 端，.agents/skills/interactive-scene）"
 ---
 
 # 写实可交互场景创意（interactive-scene-brief）
@@ -20,6 +20,7 @@ metadata:
 | 文件 | 用途 |
 |---|---|
 | `references/guide-template.md` | **写《项目指引》先读**：从上到下每一节写什么、写到什么程度 |
+| `.agents/skills/interactive-scene/references/realism.md` | Codex 端的真实感做法和开源出处：哪些光烘进光照贴图、哪些实时，三档后期，glTF 材质扩展，光柱、浮尘、热气怎么配。写第二节"真实感配置"和第七节材质时对照它，只写 Codex 端做得到的 |
 | `references/quality-rules.md` | 画面质量的规则：写实、去建模感、防穿模（含活动范围）、背景、动物、每种风格写清楚的七件事、口语化和术语 |
 | `references/interaction-design.md` | 怎么给每个物体定交互：类型怎么选、活动范围和质量参考、联动、彩蛋、哪些不要做 |
 | `references/prompt-template.md` | 《提示词》模板：交给 Codex 的那段话 |
@@ -79,5 +80,6 @@ python .kiro/skills/interactive-scene-brief/scripts/check_brief.py "<标题>/<�
 
 ## 4. 版本记录
 
+- 1.2：真实感。项目指引第二节新增必填的"真实感配置"（画质档位、光照贴图、光照探针、后期、光柱、浮尘、热气烟），第七节材质表写到 glTF 扩展；检查脚本查这一小节；配合 Codex 端 0.3。
 - 1.1：加交互底线三条（会转的真的转、灯都能开、看得见的柜门抽屉门窗盖子都能开合），`check_brief.py` 强制检查；配合 Codex 端 0.2 的 spin 和 oscillate。
 - 1.0：初版。两步流程（创意方向、两个文件），项目指引模板、质量规则、交互设计、提示词模板、示例和检查脚本。配合 Codex 端 interactive-scene 0.1。

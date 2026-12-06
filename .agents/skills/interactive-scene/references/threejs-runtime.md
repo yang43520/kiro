@@ -6,14 +6,19 @@
 cd web && python3 -m http.server 8000
 ```
 
-依赖通过 import map 从 jsDelivr 加载：three 0.187.0，Rapier（`@dimforge/rapier3d-compat`）0.21.0。离线环境把它们下载到 `web/vendor/` 并改 `index.html` 里的 import map。
+依赖通过 import map 从 jsDelivr 加载：three 0.187.0（`three` 和 `three/webgpu` 都指向 `three.webgpu.js`，`three/tsl` 指向 `three.tsl.js`，和官方 WebGPU 示例一样），Rapier（`@dimforge/rapier3d-compat`）0.21.0。离线环境把它们下载到 `web/vendor/` 并改 `index.html` 里的 import map。
+
+渲染器是 `WebGPURenderer`，浏览器不支持 WebGPU 时自动退回 WebGL 2。`window.__scene.realism.backend` 会写实际用的是哪个。
+
+**项目设置不改 `config.js`**：在 `web/public/scene.config.json` 里只写要覆盖的字段，加载时深度合并。真实感相关的都在 `realism` 下面，见 `realism.md`。
 
 ## 一、文件
 
 | 文件 | 内容 |
 |---|---|
 | `index.html` | 页面、提示框、说明面板、import map |
-| `src/config.js` | **每个项目只改这个**：模型路径、HDRI、曝光、光照贴图、相机范围、交互参数 |
+| `src/config.js` | 默认设置：模型路径、HDRI、曝光、相机范围、交互参数、真实感（`realism`）。项目里用 `public/scene.config.json` 覆盖 |
+| `src/realism.js` | 后期管线（三档）、光照贴图、光照探针、太阳光柱、浮尘、热气 |
 | `src/main.js` | 渲染器（AgX、阴影）、环境光、加载 GLB（支持 Draco、KTX2、meshopt）、相机、主循环、`window.__scene` |
 | `src/registry.js` | 读 `userData.ix` 建登记表；Blender 轴到 three.js 轴的换算；摆状态；开关的灯和材质 |
 | `src/interactions.js` | 悬停、点击、每种交互的标准动作、拿起和放下 |
@@ -61,6 +66,9 @@ cd web && python3 -m http.server 8000
 | `focus(id)` | 镜头对准某个物体 |
 | `stats()` | 帧率、draw call、三角面、贴图和几何体数量 |
 | `bodies()` | 物理刚体一览，排查掉落、飞出时用 |
+| `realism` | 后端（WebGPU 或 WebGL2）、画质档位、生效的效果、烘了光照贴图的网格数、光照探针有没有烘 |
+| `warnings` | 不致命的问题（光照贴图没贴上、粒子挂的物体找不到等） |
+| `bakeProbes()` | 手动重烘光照探针 |
 
 ## 六、改模板时注意
 

@@ -16,6 +16,7 @@ SECTIONS = [
     "十一、网页版的取舍", "十二、底线和限制", "十三、验收要点",
 ]
 STYLE_ITEMS = ["氛围", "色彩脚本", "光线", "构图", "可走动范围", "环境动态"]
+REALISM_ITEMS = ["画质档位", "光照贴图", "光照探针", "后期", "光柱", "浮尘", "热气", "材质扩展"]
 TYPES = {"inspect", "hinge", "slide", "rotate", "toggle", "button", "pickup", "push"}
 TABLE_COLUMNS = ["id", "名称", "层次", "父物体", "交互", "活动范围", "接触和安全距离", "碰撞体", "质量", "点击说明"]
 ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -76,6 +77,13 @@ def check_guide(path, errors, warnings):
             errors.append(f"「{s}」几乎是空的")
 
     tone = secs.get("二、视觉基调", "")
+    if "### 真实感配置" not in tone:
+        errors.append("「二、视觉基调」缺少小标题「### 真实感配置」（画质档位、光照贴图、光照探针、后期、光柱、浮尘、热气烟、材质扩展）")
+    else:
+        part = tone.split("### 真实感配置", 1)[1].split("\n### ", 1)[0]
+        for item in REALISM_ITEMS:
+            if item not in part:
+                errors.append(f"「真实感配置」没写到「{item}」（不用也要写'不用'和原因）")
     for item in STYLE_ITEMS:
         if item not in tone:
             errors.append(f"「二、视觉基调」没写到「{item}」")
