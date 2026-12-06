@@ -1,9 +1,0 @@
-{
-  "manifest": "/projects/sandbox/kiro/.agents/skills/interactive-scene/assets/manifest.example.json",
-  "blend": "/projects/sandbox/kiro/.agents/skills/interactive-scene/example-run/blender/scene.blend",
-  "objects": 16,
-  "triangles": 312,
-  "errors": 0,
-  "warnings": 0,
-  "items": []
-}
