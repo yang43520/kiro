@@ -2268,7 +2268,10 @@ def _check_v39(t, tp_text, cat, scene, act, eff, light):
             err("雾没写范围（贴地多高以下、多远以外才看得出），别只写浓淡")
         mm = re.search(r"越远越浓|靠[^。]{0,6}雾[^。]{0,4}(?:柔化|柔)|雾里[^。]{0,8}(?:散开的光|的光)[^。]{0,6}(?:当|作|算)|晨雾里散开的光", pos)
         if mm:
-            err(f"写了“{mm.group(0)}”：雾只是氛围，不能当一层光，也别越远越浓、靠雾柔化，会把整片冲成奶白")
+            if adv_version(tp_text) >= (3, 17) and _is_cyber(t, cat):
+                warn(f"赛博朋克（3.17）：写了“{mm.group(0)}”，远处的霾可以有，但别浓到看不清楼的轮廓")
+            else:
+                err(f"写了“{mm.group(0)}”：雾只是氛围，不能当一层光，也别越远越浓、靠雾柔化，会把整片冲成奶白")
         m3 = re.search(r"第三层是[^。；]{0,12}雾", light)
         if m3:
             err(f"“{m3.group(0)}”：雾不能算进布光层次，第三层写轮廓光、逆光或实用光")
@@ -2530,6 +2533,36 @@ def _check_v316(t, tp_text, cat, scene, act, eff, light):
     ERR[e0:] = [f"3.16 剖面与瑕疵：{x}" for x in ERR[e0:]]
 
 
+def _is_cyber(t, cat):
+    return "赛博朋克" in t[:600] or "赛博朋克" in cat
+
+
+def _check_v317(t, tp_text, cat, scene, act, eff, light):
+    """进阶版 3.17：赛博朋克画面路线（quality-v38.md 第十八节）。"""
+    if not _is_cyber(t, cat):
+        return
+    e0 = len(ERR)
+    pos = _neg_free(t)
+    if not re.search(r"光柱|光束", pos) or not re.search(r"低雾|贴地[^。]{0,8}雾", pos):
+        err("赛博朋克要写霓虹和车灯前面的局部光柱，以及街面上一层贴地的低雾（局部体积、密度低）")
+    if not re.search(r"霾", pos):
+        err("赛博朋克要写远处的楼群隔着一层霾，一排比一排淡")
+    if not (re.search(r"Bloom", t) and re.search(r"阈值", t)):
+        err("赛博朋克的霓虹要有柔和辉光：写 Glare 用 Bloom，阈值按招牌的亮度定")
+    if len(re.findall(r"(?:照亮|染)[^。；]{0,20}(?:墙|楼面|积水|路面|车顶|车身)", light + eff)) < 2:
+        err("赛博朋克要写至少两种颜色的光各照亮、染红染青哪一块（墙、楼面、积水、车身）")
+    if re.search(r"不参与照明|关掉[^。]{0,12}漫反射|对漫反射的贡献", pos):
+        err("赛博朋克的招牌和亮窗照样参与照明，别为了去噪关掉它们的照明，去噪靠灯光树、采样和钳制")
+    if not re.search(r"线缆|电线|管线|管道", scene):
+        err("赛博朋克要写头顶成束下垂的线缆和管道（垂直和杂乱的层次）")
+    if not re.search(r"(?:离镜头|镜头前)[^。]{0,12}(?:[1-5](?:\.\d)?\s*米|[一二两三四五]\s*米)", scene + act):
+        err("赛博朋克要写看点里最近的杂物（招牌、线缆、外机、栏杆）离镜头 5 米以内，镜头贴近，不隔着空地远看")
+    n = len(t)
+    if n > 12000:
+        warn(f"赛博朋克主文件约 {n} 字，3.17 建议约 8,000–10,000 字，画面写足、规则写短")
+    ERR[e0:] = [f"3.17 赛博朋克：{x}" for x in ERR[e0:]]
+
+
 def check_v32(t, tp_text, folder, cat, T, segs):
     """进阶版 3.2：主文件只写要生成的内容（画面、动作、镜头、光、色、材质）和相关的专业术语，
     不写给制作模型的检查和制作步骤。检查只管格式和硬规则，内容只给少量提醒。"""
@@ -2627,6 +2660,8 @@ def check_v32(t, tp_text, folder, cat, T, segs):
             _check_v315(t, tp_text, cat, scene, act, eff, light)
         if adv_version(tp_text) >= (3, 16):
             _check_v316(t, tp_text, cat, scene, act, eff, light)
+        if adv_version(tp_text) >= (3, 17):
+            _check_v317(t, tp_text, cat, scene, act, eff, light)
     elif len(t) > cap:
         warn(f"主文件约 {len(t)} 字，偏长，一般控制在 {cap:,} 字以内")
 
