@@ -2563,6 +2563,41 @@ def _check_v317(t, tp_text, cat, scene, act, eff, light):
     ERR[e0:] = [f"3.17 赛博朋克：{x}" for x in ERR[e0:]]
 
 
+FACADE_MAT = r"面砖|瓷砖|马赛克|涂料|灰泥|抹灰|铝板|铝合金板|玻璃幕墙|清水混凝土|混凝土|红砖|青砖|砖墙|石材|花岗岩|金属板|铁皮|波纹板|格栅|木板|水刷石|陶板|穿孔板"
+MASSING = r"裙楼|退台|挑出|飘窗|阳台层|切角|圆角|加建|楼顶|塔冠|斜顶|凸出|缩进"
+
+
+def _check_v318(t, tp_text, cat, scene, act, eff, light):
+    """进阶版 3.18：每一栋看得见的楼都有自己的外墙（buildings.md 第十三节）。"""
+    city = cat.startswith("场景动画/城市街景") or cat.startswith("场景动画/建筑空间/建筑外观")
+    n_bld = len(re.findall(r"高楼|楼栋|楼群|住宅楼|写字楼|大楼|楼面|超高层|塔楼|公寓楼|商住楼|握手楼|老楼", scene))
+    if not (city and n_bld >= 2) and n_bld < 3:
+        return
+    if cat.startswith("场景动画/建筑空间/建筑外观") and not re.search(r"楼栋|高楼|商住楼|住宅楼|写字楼|超高层|握手楼", scene):
+        return
+    e0 = len(ERR)
+    m = re.search(r"楼栋表[^：:\n]{0,30}[：:]\s*\n((?:\s*[-·•].+\n?)+)", scene)
+    rows = [x for x in (m.group(1).split("\n") if m else []) if x.strip()]
+    if len(rows) < 6:
+        err(f"写到了楼，但“楼栋表：”只有 {len(rows)} 行，看得见的楼一栋一行，至少 6 行（楼型和层数、体量起伏、主次材料带模块尺寸、窗型、楼顶）")
+    else:
+        mats = set(re.findall(FACADE_MAT, "".join(rows)))
+        if len(mats) < 4:
+            err(f"“楼栋表：”里外墙主材料只有 {len(mats)} 种，至少 4 种，相邻两栋要不一样")
+        thin = [r.strip()[:10] for r in rows if len(set(re.findall(MASSING, r))) < 2 or not re.search(r"\d\s*(?:厘米|毫米)|×", r)]
+        if thin:
+            err(f"“楼栋表：”这几行没写至少两样体量起伏或材料的模块尺寸：{'、'.join(thin[:4])}")
+    if not re.search(r"窗洞[^。]{0,10}(?:往里|退)", t):
+        err("没写窗洞往里退多少（15–30 厘米），窗是真的洞，不是贴在平墙上的一张图")
+    if not re.search(r"室内盒子|视差室内|窗后[^。]{0,10}房间", t) or not re.search(r"[6-9六七八九十]\s*种房间|房间变体", t):
+        err("亮窗没写成窗后的房间（室内盒子或视差室内贴图，至少 6 种房间变体），容易做成一格格均匀发光的窗")
+    if not re.search(r"(?:暖黄|冷白|电视)[^。]{0,8}约?\s*[一二三四五六七八九两\d]+\s*成", t):
+        err("没写亮窗的色温比例（暖黄、冷白、电视蓝各约几成），容易整栋一种暖黄")
+    if not re.search(r"[三四五]\s*排|三排", t) or not re.search(r"轮廓变体|[5-9五六七八]\s*种轮廓", t):
+        err("远景的楼没写至少三排、每排至少 5 种轮廓变体，容易是一排整齐的长方体")
+    ERR[e0:] = [f"3.18 外墙：{x}" for x in ERR[e0:]]
+
+
 def check_v32(t, tp_text, folder, cat, T, segs):
     """进阶版 3.2：主文件只写要生成的内容（画面、动作、镜头、光、色、材质）和相关的专业术语，
     不写给制作模型的检查和制作步骤。检查只管格式和硬规则，内容只给少量提醒。"""
@@ -2636,7 +2671,7 @@ def check_v32(t, tp_text, folder, cat, T, segs):
     if adv_version(tp_text) >= (3, 3) and len(re.findall(r"高楼|楼栋|楼群|住宅楼|写字楼|大楼|楼面|超高层|塔楼|公寓楼|商住楼", scene)) >= 3:
         form = set(re.findall(r"层高|窗洞|退台|裙楼|楼顶|女儿墙|楼板|竖框|设备层|避难层|首层|楼型|电梯机房", scene))
         if len(form) < 4:
-            warn(f"写到了楼，但写楼本身的形的词只有 {len(form)} 个（层高、窗洞、退台、裙楼、楼顶、楼板、竖框、设备层、首层、楼型……），楼容易做成盒子，见 references/buildings.md")
+            (err if adv_version(tp_text) >= (3, 18) else warn)(f"写到了楼，但写楼本身的形的词只有 {len(form)} 个（层高、窗洞、退台、裙楼、楼顶、楼板、竖框、设备层、首层、楼型……），楼容易做成盒子，见 references/buildings.md")
     if cat.startswith("角色动画"):
         for k in ("角色设定", "识别特征", "表演节拍"):
             if k not in t:
@@ -2662,6 +2697,8 @@ def check_v32(t, tp_text, folder, cat, T, segs):
             _check_v316(t, tp_text, cat, scene, act, eff, light)
         if adv_version(tp_text) >= (3, 17):
             _check_v317(t, tp_text, cat, scene, act, eff, light)
+        if adv_version(tp_text) >= (3, 18):
+            _check_v318(t, tp_text, cat, scene, act, eff, light)
     elif len(t) > cap:
         warn(f"主文件约 {len(t)} 字，偏长，一般控制在 {cap:,} 字以内")
 
