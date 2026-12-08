@@ -41,9 +41,10 @@ metadata:
 | `references/visual-tones.md` | 视觉基调表（平台版）：12 种基调的光比、色温、配色方式、构图、焦距、运镜、景深、画面观感和禁忌 |
 | `references/animals.md` | 写实动物（平台版）：按景别写到什么程度、四条硬规则、步态和飞行、常见物种数值 |
 | `references/example/` | 示例：《雪后园林的红梅落雪》从进阶版 3.16 改成的平台版 |
-| `.kiro/steering/animation-taxonomy.md` | 类目表和标签，只能用表里已有的类目路径 |
-| `.kiro/steering/animation-test-points.md` | 考点名称、分级和档位配方 |
-| `.kiro/skills/animation-brief-advanced/references/` | 需要更细的规则时查：`richness-dynamics.md`（动态形式 A–N 的分类）、`buildings.md`（城市楼宇）、`stylized.md`（风格化各画法）、`character-animation.md` 和 `character/`（人物）、`robot/`（仿生机器人）、`vehicles.md`（车辆）、`color.md`、`composition.md`、`lighting.md`。只取里面的画面要求，做法按 `from-blender.md` 换掉 |
+| `references/animation-taxonomy.md` | 类目表和标签，只能用表里已有的类目路径（仓库里有 `.kiro/steering/animation-taxonomy.md` 时以它为准） |
+| `references/test-points.md` | 考点名称、分级和档位配方（仓库里有 `.kiro/steering/animation-test-points.md` 时以它为准；里面写进考点说明的要求本 skill 不用，考点只写在回复里） |
+| `references/richness-dynamics.md` | 动态形式 A–N 的分类和最低要求（里面 Blender 的做法按 `from-blender.md` 换掉） |
+| `.kiro/skills/animation-brief-advanced/references/`（可选，仓库里装了进阶版时才有） | 需要更细的规则时查：`buildings.md`（城市楼宇）、`stylized.md`（风格化各画法）、`character-animation.md` 和 `character/`（人物）、`robot/`（仿生机器人）、`vehicles.md`（车辆）、`color.md`、`composition.md`、`lighting.md`。只取里面的画面要求，做法按 `from-blender.md` 换掉 |
 
 ## 1. 第一步：创意建议
 
@@ -58,7 +59,7 @@ metadata:
   - **类目路径**：按类目表选到三级。
   - **起因 → 过程 → 结果**：各一句话；结果是画面里看得见的终态。
   - **画面元素**：按"前景：…；中景：…；远景：…"写，每层 2–3 个，标出尺度参照。
-  - **动态形式**：按进阶版 `richness-dynamics.md` 的代号列出至少 6 种，主动作放最前。
+  - **动态形式**：按 `references/richness-dynamics.md` 的代号列出至少 6 种，主动作放最前。
   - **档位与考点**：一组强耦合的考点，写编号、名称、分级和档位。
   - **平台和时长**：推荐的平台和模型、时长；要拆条时写拆成几条。
   - **可做性**：视频模型能不能稳定做出来，标"稳""中""险"。
@@ -76,7 +77,7 @@ metadata:
 
 照创意动画 skill 的规则选，只写在创意表和回复里：
 
-- 先定档位，再按 `.kiro/steering/animation-test-points.md` 的配方选 1 组强耦合的考点，让关键动作正好落在这些考点上。
+- 先定档位，再按 `references/test-points.md` 的配方选 1 组强耦合的考点，让关键动作正好落在这些考点上。
 - 默认至少进阶档：单个 L3，或强耦合的 L2 + L2（各自最多附带 2 个 L1）。单个 L2、L2 + L1、2～3 个 L1 只是基准档。
 - 题材只撑得起基准档时，不换题材，在同一主体或同一条因果链上升档（例如把"急停"深化成"急停时附属物甩出"）。
 - 所有考点作用在同一个核心主体上，或同一条接触、因果链上。
@@ -214,4 +215,4 @@ python3 .kiro/skills/platform-animation/scripts/check_prompt.py <任务文件夹
 
 ## 12. 版本记录
 
-- **1.0**（2026-12-05）：从 animation-brief 3.4 的工作流程（创意建议 → 输出文件、档位和考点、事件和丰富度、类目专项和数量）和进阶版 3.16 的画面质量规则（防穿模、去建模感、动态、人物、写实动物、背景质感、七件事、清透、附属构件、搭建表、固有色、逆光和天空、群体不成线、卡通动物的脸、瑕疵）改出平台版：只写画面，Blender 操作换成它们做出来的样子；参数写进平台设置表；正文按"开始时、主要变化、结束时"的时间段写；加平台参数表（Kling 4.0/3.0、Seedance 2.5/2.0、Wan 3.0、Veo 3.1、Gemini Omni Flash、MiniMax H3，Sora 2 已停服）、各平台差异、字数上限和取舍、负面提示词、英文版、首帧图、视频模型的常见翻车；新增检查脚本 `scripts/check_prompt.py` 和示例《雪后园林的红梅落雪》平台版。
+- **1.0**（2026-12-05）：从 animation-brief 3.4 的工作流程（创意建议 → 输出文件、档位和考点、事件和丰富度、类目专项和数量）和进阶版 3.16 的画面质量规则（防穿模、去建模感、动态、人物、写实动物、背景质感、七件事、清透、附属构件、搭建表、固有色、逆光和天空、群体不成线、卡通动物的脸、瑕疵）改出平台版：只写画面，Blender 操作换成它们做出来的样子；参数写进平台设置表；正文按"开始时、主要变化、结束时"的时间段写；加平台参数表（Kling 4.0/3.0、Seedance 2.5/2.0、Wan 3.0、Veo 3.1、Gemini Omni Flash、MiniMax H3，Sora 2 已停服）、各平台差异、字数上限和取舍、负面提示词、英文版、首帧图、视频模型的常见翻车；新增检查脚本 `scripts/check_prompt.py` 和示例《雪后园林的红梅落雪》平台版。类目表、考点表和动态形式分类复制进 `references/`，压缩包解开就能单独用。
