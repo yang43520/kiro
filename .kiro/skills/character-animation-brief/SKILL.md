@@ -23,6 +23,7 @@ metadata:
 | `references/prompt-template.md` | 《提示词》模板：交给制作 AI 的那段话（流程、检查点、底线、交付） |
 | `references/quant-tables.md` | **量化参考表**：头身比和身高、身体标志点、宽和厚、头和五官尺寸、关节活动范围、动作数值（30 帧/秒）、表情动作单元和强度、皮肤头发服装参数、镜头算法、人像布光、渲染设置、验收阈值 |
 | `references/image-input.md` | **图片入口**：参考图的用途和合规、还原和设定两种用法、在图上量比例和五官、颜色和光怎么读、看不见的地方怎么补、写进第二节的格式 |
+| `examples/长椅上读信的老先生/` | **完整示例**（创意入口、写实人物、剧情电影）：项目指引十四节和提示词，检查脚本 0 个 ERROR；文件里的路径按放在仓库根目录的真实任务写 |
 | `scripts/check_brief.py` | 写完以后跑的检查（格式、硬规则、量化项、数字自洽） |
 | `.kiro/skills/animation-brief-advanced/references/` | 仓库里装了进阶版时，需要更细的规则再查：`character-animation.md` 和 `character/`（人物原规范）、`quality-v38.md`（画面质量各节）、`camera-motion.md`、`lighting.md`、`color.md`、`stylized.md`、`animals.md`、`buildings.md`、`anti-clipping.md`、`anti-primitive.md`、`visual-tones.md` |
 | `.kiro/steering/animation-taxonomy.md`、`animation-test-points.md`、`animation-output-spec.md` | 类目和标签、考点和档位、输出规格（仓库里有时以它们为准） |
