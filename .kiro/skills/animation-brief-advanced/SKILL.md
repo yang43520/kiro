@@ -66,6 +66,7 @@ metadata:
 | `references/color.md` | **色彩（2.4）**：先选配色方式（互补、分裂互补、类似色、三角、单色加点缀、同类暖色、同类冷色）；面积比例按画面写；一种颜色写亮部和暗部的偏色、远近变化和光色染到哪；明度分 3–4 块；色彩脚本写成三个关键帧；Color Balance / Color Correction 分区调色；矢量示波器自查；rubric 的"色彩设计" |
 | `references/composition.md` | **构图（2.4）**：每个构图点写四件事（位置和占比、前方留空、地平线、视线顺序）；镜头高度和俯仰；层次和明度；形状和配重；运动中的构图；切线、贴边等别犯的错；构图参考线、安全框和缩略图自查；rubric"构图与镜头"怎么写 |
 | `references/animals.md` | **写实场景里的动物（1.7）**：按部位起形、结构拆解到数量、表皮到尺寸并沾环境、动作的真实数值、Rigify 模板、接触、个体差异；四足步态表、鸟的飞行分段、鱼的游法表、爬行两栖、昆虫蜘蛛甲壳、软体；在写实场景里不违和的要点；CC0 基础网格和 Infinigen 起形的规定 |
+| `.kiro/skills/animal-animation-pack/`（动物动画制作补充包） | **片子里有动物时一起读**：只用开源项目和公有领域资料整理的体型搭建（按 Infinigen 的部位定义）、步态按体型换算、相位和着地占比、锁脚和落脚贴地形、次级运动的滞后帧数、Blender 5.0 毛发节点和羽片实例化、鱼和多足动物、行为和原子动作、动物防穿模距离；`scripts/gait_calc.py` 算步态，`scripts/check_animal.py` 查动物段落 |
 | `references/organisms.md` | **动植物刻画参考**：动物和植物按大类写结构拆解（比例和数量）、表皮、动作规律（真实数值）和内置做法；工具、贴图和插件的限制 |
 | `.kiro/steering/animation-output-spec.md`（没有时读 `references/animation-output-spec.md`） | 输出规格，默认 1280×720、30 帧/秒 |
 
